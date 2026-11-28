@@ -27,6 +27,9 @@ public static class ParseProfile
     // race-free across parallel test runs. Reset() zeros them for A/B
     // measurement inside a single process.
     private static long _operationCtorCount, _operationCtorTicks;
+    // Always counted (not gated on Enabled): the guard that a simulation compiles
+    // nothing once elaborated (v3.2.2) reads it in every test run.
+    private static long _compileCount;
     private static long _tokenizerEvaluateTokenCount, _tokenizerEvaluateTokenTicks;
     private static long _syntetizeAssignationsCount, _syntetizeAssignationsTicks;
 
@@ -43,9 +46,20 @@ public static class ParseProfile
     /// <summary>Total time spent in SyntetizeAssignations, in milliseconds.</summary>
     public static long SyntetizeAssignationsMs => TicksToMs(Interlocked.Read(ref _syntetizeAssignationsTicks));
 
-    /// <summary>Record a completed Operation constructor invocation.</summary>
+    /// <summary>
+    /// Number of times VHDL text was compiled (an expression, a time expression,
+    /// a case choice…) since start or <see cref="Reset"/>. Counted always: a
+    /// simulation must compile nothing once elaborated (v3.2.2, compile once).
+    /// </summary>
+    public static long CompileCount => Interlocked.Read(ref _compileCount);
+
+    /// <summary>Record one compilation of VHDL text (see <see cref="CompileCount"/>).</summary>
+    public static void RecordCompile() => Interlocked.Increment(ref _compileCount);
+
+    /// <summary>Record a completed Operation constructor invocation (also a compilation).</summary>
     public static void RecordOperationCtor(long stopwatchTicks)
     {
+        RecordCompile();
         if (!Enabled) return;
         Interlocked.Increment(ref _operationCtorCount);
         Interlocked.Add(ref _operationCtorTicks, stopwatchTicks);
@@ -70,6 +84,7 @@ public static class ParseProfile
     /// <summary>Zero the counters. Used for A/B testing within one process.</summary>
     public static void Reset()
     {
+        Interlocked.Exchange(ref _compileCount, 0);
         Interlocked.Exchange(ref _operationCtorCount, 0);
         Interlocked.Exchange(ref _operationCtorTicks, 0);
         Interlocked.Exchange(ref _tokenizerEvaluateTokenCount, 0);
