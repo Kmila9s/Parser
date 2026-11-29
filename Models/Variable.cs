@@ -348,14 +348,45 @@ public class Variable {
     /// Occurs when the value of the variable changes.
     /// </summary>
     public event Action<Variable>? OnValueChange;
+
+    // The activation cell this object forwards to (a subprogram's formal or local, v3.2.2).
+    private Variable? _cell;
+
     /// <summary>
-    /// Gets or sets the value of the variable.
+    /// The object that holds this one's value: itself, or — for a subprogram's formal or
+    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the cell
+    /// of the current activation (for a signal formal, the actual signal itself).
+    /// </summary>
+    public Variable Cell => _cell is null ? this : _cell.Cell;
+
+    /// <summary>The cell this object forwards to now, or null when it holds its own value.</summary>
+    public Variable? BoundCell => _cell;
+
+    /// <summary>Makes this object forward its value to <paramref name="cell"/> (null: hold its own).</summary>
+    public void BindCell(Variable? cell) => _cell = cell;
+
+    /// <summary>
+    /// Equality of the objects that hold the values (<see cref="Cell"/>): a formal forwarding to
+    /// an actual signal is that signal — for tables keyed by signal (attributes, waits).
+    /// </summary>
+    public static readonly IEqualityComparer<Variable> ByCell = new CellComparer();
+
+    private sealed class CellComparer : IEqualityComparer<Variable>
+    {
+        public bool Equals(Variable? x, Variable? y) => object.Equals(x?.Cell, y?.Cell);
+
+        public int GetHashCode(Variable obj) => obj.Cell.GetHashCode();
+    }
+
+    /// <summary>
+    /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
     /// </summary>
     public object Value
     {
-        get => _value ?? new();
+        get => _cell is not null ? _cell.Value : _value ?? new();
         set
         {
+            if (_cell is not null) { _cell.Value = value; return; }
             object transformed;
             switch (_dataType)
             {
