@@ -344,11 +344,6 @@ public class Variable {
     } }
     /// <summary>Backing field for the <see cref="Value"/> property.</summary>
     private object? _value = null;
-    /// <summary>
-    /// Occurs when the value of the variable changes.
-    /// </summary>
-    public event Action<Variable>? OnValueChange;
-
     // The activation cell this object forwards to (a subprogram's formal or local, v3.2.2).
     private Variable? _cell;
 
@@ -364,19 +359,6 @@ public class Variable {
 
     /// <summary>Makes this object forward its value to <paramref name="cell"/> (null: hold its own).</summary>
     public void BindCell(Variable? cell) => _cell = cell;
-
-    /// <summary>
-    /// Equality of the objects that hold the values (<see cref="Cell"/>): a formal forwarding to
-    /// an actual signal is that signal — for tables keyed by signal (attributes, waits).
-    /// </summary>
-    public static readonly IEqualityComparer<Variable> ByCell = new CellComparer();
-
-    private sealed class CellComparer : IEqualityComparer<Variable>
-    {
-        public bool Equals(Variable? x, Variable? y) => object.Equals(x?.Cell, y?.Cell);
-
-        public int GetHashCode(Variable obj) => obj.Cell.GetHashCode();
-    }
 
     /// <summary>
     /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
@@ -421,11 +403,7 @@ public class Variable {
                     transformed = value;
                     break;
             }
-            if (!Equals(_value, transformed))
-            {
-                _value = transformed;
-                OnValueChange?.Invoke(this);
-            }
+            _value = transformed;
         }
     }
     /// <summary>
