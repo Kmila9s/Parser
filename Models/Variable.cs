@@ -6,7 +6,7 @@ namespace Parser.Models;
 /// <summary>
 /// Represents a VHDL variable, signal, constant, or port.
 /// </summary>
-public class Variable {
+public class Variable : IValueCell {
     private string _name = string.Empty;
     private string _nameLower = string.Empty;
     /// <summary>
@@ -344,21 +344,23 @@ public class Variable {
     } }
     /// <summary>Backing field for the <see cref="Value"/> property.</summary>
     private object? _value = null;
-    // The activation cell this object forwards to (a subprogram's formal or local, v3.2.2).
-    private Variable? _cell;
+    // Where this object's value lives while bound: an activation cell (a subprogram's formal or
+    // local, v3.2.2) or a run's value store (v3.2.5 D1).
+    private IValueCell? _cell;
 
     /// <summary>
-    /// The object that holds this one's value: itself, or — for a subprogram's formal or
-    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the cell
-    /// of the current activation (for a signal formal, the actual signal itself).
+    /// The object that stands for this one's value: itself, or — for a subprogram's formal or
+    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the object of
+    /// the current activation (for a signal formal, the actual signal itself). An object bound
+    /// to a run's store is still its own (the store only holds the value).
     /// </summary>
-    public Variable Cell => _cell is null ? this : _cell.Cell;
+    public Variable Cell => _cell is Variable bound ? bound.Cell : this;
 
     /// <summary>The cell this object forwards to now, or null when it holds its own value.</summary>
-    public Variable? BoundCell => _cell;
+    public IValueCell? BoundCell => _cell;
 
     /// <summary>Makes this object forward its value to <paramref name="cell"/> (null: hold its own).</summary>
-    public void BindCell(Variable? cell) => _cell = cell;
+    public void BindCell(IValueCell? cell) => _cell = cell;
 
     /// <summary>
     /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
@@ -368,7 +370,8 @@ public class Variable {
         get => _cell is not null ? _cell.Value : _value ?? new();
         set
         {
-            if (_cell is not null) { _cell.Value = value; return; }
+            // An object cell applies its own type's rule; a store cell holds what this object would.
+            if (_cell is Variable bound) { bound.Value = value; return; }
             object transformed;
             switch (_dataType)
             {
@@ -403,6 +406,7 @@ public class Variable {
                     transformed = value;
                     break;
             }
+            if (_cell is not null) { _cell.Value = transformed; return; }
             _value = transformed;
         }
     }
