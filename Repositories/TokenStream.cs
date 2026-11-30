@@ -146,7 +146,7 @@ public class TokenStream
     /// Custom exception for errors within the TokenStream.
     /// Provides detailed error messages with line:col information.
     /// </summary>
-    public class StreamerException : Exception, ISourcePosition
+    public class StreamerException : Exception, IRelocatable<StreamerException>
     {
         /// <summary>Gets the line number where the error occurred (1-based).</summary>
         public int Line { get; }
@@ -187,6 +187,24 @@ public class TokenStream
             }
         }
 
+        private StreamerException(StreamerException located, string file, int line) : base(located.Message, located)
+        {
+            Line = line;
+            Column = located.Column;
+            FoundToken = located.FoundToken;
+            ExpectedType = located.ExpectedType;
+            File = file;
+        }
+
+        /// <summary>The offending token's text, so a diagnostic places the column on it.</summary>
+        public string? Context => FoundToken?.Value;
+
+        /// <inheritdoc />
+        public string? File { get; }
+
+        /// <inheritdoc />
+        public StreamerException Relocated(string file, int line) => new(this, file, line);
+
         /// <summary>Returns the message prefixed with the parser error tag for log surfaces.</summary>
         public override string ToString() => $"[VHDL Parser Error] {Message}";
 
@@ -201,7 +219,7 @@ public class TokenStream
             {
                 // End of input reached unexpectedly
                 string location = lastValid != null
-                    ? $" after '{lastValid.Value}' at Line {lastValid.Line + 1}:{lastValid.Col + 1}"
+                    ? $" after '{lastValid.Value}' at Line {lastValid.Line + 1}"
                     : "";
                 message = $"Unexpected end of input: expected {GetTypeDescription(expected)}{location}";
                 if (!string.IsNullOrEmpty(context))
@@ -211,7 +229,7 @@ public class TokenStream
             else
             {
                 // Wrong token type found
-                message = $"Expected {GetTypeDescription(expected)}, but found '{found.Value}' ({found.Type}) at Line {found.Line + 1}:{found.Col + 1}";
+                message = $"Expected {GetTypeDescription(expected)}, but found {found.Describe()} at Line {found.Line + 1}";
                 if (!string.IsNullOrEmpty(context))
                     message += $" (while parsing {context})";
                 return new StreamerException(message, found)
@@ -239,7 +257,7 @@ public class TokenStream
                 Constants.TYPE.VECTORS_ATTRIBUTES => "vector attribute (e.g., 'high, 'low, 'length)",
                 Constants.TYPE.QUALIFIED_IDENTIFIERS => "qualified identifier (e.g., 'ieee.std_logic_1164')",
                 Constants.TYPE.FIELD_SELECTOR => "record field selector (e.g., '.lo')",
-                _ => type.ToString()
+                _ => Token.KindName(type)
             };
         }
     }

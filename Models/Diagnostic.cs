@@ -75,21 +75,26 @@ public sealed record Diagnostic
     /// content is missing, the line is out of range, or the context value
     /// can't be found.
     /// </summary>
-    public static Diagnostic FromException(ParserException ex, string? fileContent)
+    public static Diagnostic FromException(ParserException ex, string? fileContent) =>
+        Placed(FromException(ex), ex, ex.File, fileContent);
+
+    /// <summary>
+    /// <paramref name="basic"/> with its column on <see cref="ISourcePosition.Context"/> in the
+    /// offending source line, when the content, the line and the text are all known; unchanged
+    /// otherwise. A position in another file (G82) cannot be placed in this content.
+    /// </summary>
+    private static Diagnostic Placed(Diagnostic basic, ISourcePosition pos, string? file, string? fileContent)
     {
-        var basic = FromException(ex);
-        // A position in another file (G82) cannot be placed in this content.
-        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(ex.Context) || ex.Line <= 0 || ex.File is not null)
+        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(pos.Context) || pos.Line <= 0 || file is not null)
             return basic;
 
         var lines = fileContent.Replace("\r\n", "\n").Split('\n');
-        if (ex.Line - 1 >= lines.Length) return basic;
+        if (pos.Line - 1 >= lines.Length) return basic;
 
-        var src = lines[ex.Line - 1];
-        int idx = src.IndexOf(ex.Context, StringComparison.Ordinal);
+        int idx = lines[pos.Line - 1].IndexOf(pos.Context, StringComparison.Ordinal);
         if (idx < 0) return basic;
 
-        return Error(basic.Line, idx + 1, ex.Context!.Length, basic.Code, basic.Message);
+        return Error(basic.Line, idx + 1, pos.Context!.Length, basic.Code, basic.Message) with { File = basic.File, PositionKnown = basic.PositionKnown };
     }
 
     /// <summary>
@@ -106,7 +111,7 @@ public sealed record Diagnostic
     public static Diagnostic FromAnyException(Exception ex, string? fileContent, string code) => ex switch
     {
         ParserException pex => FromException(pex, fileContent),
-        ISourcePosition pos => Error(pos.Line, pos.Column, 6, code, ex.Message) with { PositionKnown = pos.Line > 0 },
+        ISourcePosition pos => Placed(Error(pos.Line, pos.Column, pos.Context?.Length ?? 6, code, ex.Message) with { PositionKnown = pos.Line > 0, File = (pos as IRelocatable<object>)?.File }, pos, (pos as IRelocatable<object>)?.File, fileContent),
         // No position: the marker goes on line 1 (an editor needs one) and the text says it is unknown.
         _                   => Error(1, 1, 6, code, ex.Message) with { PositionKnown = false },
     };

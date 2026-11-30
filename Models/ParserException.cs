@@ -165,12 +165,14 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// <summary>
     /// Formats the error message with token information.
     /// </summary>
+    // The column is left to Diagnostic, which places the token in the source line as written:
+    // the tokenizer only sees trimmed text, so Token.Col is the token's index on its line.
     private static string FormatMessage(string message, Token? token)
     {
         if (token == null)
             return $"{message} at end of input";
 
-        return $"{message} at Line {token.Line + 1}:{token.Col + 1} (found '{token.Value}' of type {token.Type})";
+        return $"{message} at Line {token.Line + 1} (found {token.Describe()})";
     }
 
     /// <summary>

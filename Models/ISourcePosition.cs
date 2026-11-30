@@ -11,6 +11,12 @@ public interface ISourcePosition
 
     /// <summary>1-based column, or 0 when unknown.</summary>
     int Column { get; }
+
+    /// <summary>
+    /// The offending text (a token or name) when known: a diagnostic places the column on it in
+    /// the source line as written (the column above may count tokens, not characters).
+    /// </summary>
+    string? Context => null;
 }
 
 /// <summary>

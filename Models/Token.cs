@@ -62,4 +62,27 @@ public class Token {
         this.Value = Value;
         this.Type = Type;
     }
+
+    /// <summary>
+    /// The kind of a token as a reader names it ("keyword", "identifier"), for messages: never the
+    /// internal enum name (v3.2.5 H, rule 25).
+    /// </summary>
+    public static string KindName(Constants.TYPE type) => type switch
+    {
+        Constants.TYPE.KEYWORDS => "keyword",
+        Constants.TYPE.IDENTIFIERS => "identifier",
+        Constants.TYPE.OPERATORS => "operator",
+        Constants.TYPE.LITERALS => "literal",
+        Constants.TYPE.QUALIFIED_IDENTIFIERS => "qualified name",
+        Constants.TYPE.PARENTHESIS => "parenthesis",
+        Constants.TYPE.SEPARATORS => "separator",
+        Constants.TYPE.METHODS => "call",
+        Constants.TYPE.TIME_VARIABLES => "time unit",
+        Constants.TYPE.VECTORS_ATTRIBUTES => "attribute",
+        Constants.TYPE.FIELD_SELECTOR => "record field selector",
+        _ => "unrecognized token",
+    };
+
+    /// <summary>The token as a message quotes it: <c>'end' (keyword)</c>.</summary>
+    public string Describe() => $"'{Value}' ({KindName(Type)})";
 }
