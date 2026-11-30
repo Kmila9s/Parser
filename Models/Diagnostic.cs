@@ -83,18 +83,21 @@ public sealed record Diagnostic
     /// offending source line, when the content, the line and the text are all known; unchanged
     /// otherwise. A position in another file (G82) cannot be placed in this content.
     /// </summary>
-    private static Diagnostic Placed(Diagnostic basic, ISourcePosition pos, string? file, string? fileContent)
+    private static Diagnostic Placed(Diagnostic basic, ISourcePosition pos, string? file, string? fileContent) =>
+        file is not null || pos.Line <= 0 ? basic : basic.OnText(pos.Context, fileContent);
+
+    /// <summary>
+    /// This diagnostic with its column range on the first <paramref name="text"/> of its line in
+    /// <paramref name="fileContent"/>; unchanged when the content, the line or the text is unknown
+    /// or not found (the column then stays as given).
+    /// </summary>
+    public Diagnostic OnText(string? text, string? fileContent)
     {
-        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(pos.Context) || pos.Line <= 0 || file is not null)
-            return basic;
-
+        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(text) || !PositionKnown) return this;
         var lines = fileContent.Replace("\r\n", "\n").Split('\n');
-        if (pos.Line - 1 >= lines.Length) return basic;
-
-        int idx = lines[pos.Line - 1].IndexOf(pos.Context, StringComparison.Ordinal);
-        if (idx < 0) return basic;
-
-        return Error(basic.Line, idx + 1, pos.Context!.Length, basic.Code, basic.Message) with { File = basic.File, PositionKnown = basic.PositionKnown };
+        if (Line - 1 >= lines.Length) return this;
+        int idx = lines[Line - 1].IndexOf(text, StringComparison.Ordinal);
+        return idx < 0 ? this : this with { StartColumn = idx + 1, EndColumn = idx + 1 + text.Length };
     }
 
     /// <summary>
