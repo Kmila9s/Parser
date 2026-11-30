@@ -50,7 +50,8 @@ public sealed record Diagnostic
     /// into the structured diagnostic stream.
     /// </summary>
     public static Diagnostic FromException(ParserException ex) =>
-        Error(ex.Line, ex.Column, ex.Context?.Length ?? 1, ex.ErrorCode?.ToString() ?? "PARSE-ERROR", ex.Message) with { File = ex.File };
+        Error(ex.Line, ex.Column, ex.Context?.Length ?? 1, ex.ErrorCode?.ToString() ?? "PARSE-ERROR", ex.Reason.Length > 0 ? ex.Reason : ex.Message)
+            with { File = ex.File, PositionKnown = ex.Line > 0 };
 
     /// <summary>An error diagnostic at a 1-based position (unknown parts default to 1).</summary>
     private static Diagnostic Error(int line, int column, int width, string code, string message) => new()
@@ -105,7 +106,34 @@ public sealed record Diagnostic
     public static Diagnostic FromAnyException(Exception ex, string? fileContent, string code) => ex switch
     {
         ParserException pex => FromException(pex, fileContent),
-        ISourcePosition pos => Error(pos.Line, pos.Column, 6, code, ex.Message),
-        _                   => Error(1, 1, 6, code, ex.Message),
+        ISourcePosition pos => Error(pos.Line, pos.Column, 6, code, ex.Message) with { PositionKnown = pos.Line > 0 },
+        // No position: the marker goes on line 1 (an editor needs one) and the text says it is unknown.
+        _                   => Error(1, 1, 6, code, ex.Message) with { PositionKnown = false },
     };
+
+    /// <summary>
+    /// False when the failure carried no position: <see cref="Line"/> is 1 only so an editor can
+    /// draw it, and <see cref="Format"/> leaves the position out instead of citing line 1.
+    /// </summary>
+    public bool PositionKnown { get; init; } = true;
+
+    /// <summary>
+    /// The diagnostic as <c>kmila check</c> and GHDL write it (v3.2.4 J1):
+    /// <c>file:line:col: error [code]: reason</c> — <c>file: error [code]: reason</c> when the
+    /// position is unknown. <paramref name="file"/> is the analysed file; the diagnostic's own
+    /// <see cref="File"/> (another file, G82) takes precedence.
+    /// </summary>
+    public string Format(string file)
+    {
+        string severity = Severity switch
+        {
+            DiagnosticSeverity.Error => "error",
+            DiagnosticSeverity.Warning => "warning",
+            _ => "info",
+        };
+        string name = System.IO.Path.GetFileName(File ?? file);
+        string where = PositionKnown ? $"{name}:{Line}:{StartColumn}" : name;
+        string code = string.IsNullOrEmpty(Code) ? "" : $" [{Code}]";
+        return $"{where}: {severity}{code}: {Message}";
+    }
 }
