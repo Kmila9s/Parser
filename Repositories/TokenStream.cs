@@ -25,16 +25,22 @@ public class TokenStream
     }
 
     /// <summary>
-    /// Tokenizes <paramref name="lines"/> (blank lines skipped) and returns a
-    /// stream over the result — the single «source text → token stream» path
-    /// for bodies and declarations re-parsed after the main load.
+    /// Tokenizes <paramref name="lines"/> and returns a stream over the result — the
+    /// single «source text → token stream» path for text read apart from the main load
+    /// (package declarations and bodies, entity scans). Each token carries the line it
+    /// sits on in the source: <paramref name="lines"/> start at 1-based line
+    /// <paramref name="firstLine"/> of their file and blank lines are counted, so an error
+    /// cites the line the user wrote.
     /// </summary>
-    public static TokenStream FromLines(IEnumerable<string> lines)
+    public static TokenStream FromLines(IEnumerable<string> lines, int firstLine = 1)
     {
         var tokenizer = new Tokenizer();
+        int index = firstLine - 1; // 0-based, as Token.Line
         foreach (var line in lines)
-            if (!string.IsNullOrWhiteSpace(line))
-                tokenizer.TokenizeLine(line);
+        {
+            if (!string.IsNullOrWhiteSpace(line)) tokenizer.TokenizeLineAt(line, index);
+            index++;
+        }
         tokenizer.Evaluate();
         return new TokenStream(tokenizer.GetDictionaryType());
     }
