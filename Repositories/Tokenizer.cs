@@ -80,7 +80,7 @@ public class Tokenizer{
     /// <param name="line">The line of code to tokenize.</param>
     public void TokenizeLine(string line){
         List<string> tokens = new();
-        line = NormalizeLiterals(line);
+        line = NormalizeLiterals(line, _currentLine + 1);
         var preTokens = TokenizeSpaces(line.Trim());
         foreach(var token in preTokens) tokens.AddRange(TokenizeSpecialCharacters(token.Trim()));
         _tokens.Add((tokens, _currentLine ++));
@@ -115,7 +115,8 @@ public class Tokenizer{
     /// the literal's meaning; this is the single place every consumer of
     /// literal tokens (synthesis, case choices, engine) benefits from.
     /// </summary>
-    private static string NormalizeLiterals(string line)
+    /// <exception cref="Models.ParserException">A based literal with a digit its base does not have, or too large for an integer (GHDL rejects both).</exception>
+    private static string NormalizeLiterals(string line, int lineNumber)
     {
         if (string.IsNullOrEmpty(line)) return line;
         if (line.Contains('#'))
@@ -124,8 +125,18 @@ public class Tokenizer{
             {
                 if (!int.TryParse(m.Groups["base"].Value, out var b) || b < 2 || b > 16) return m.Value;
                 var digits = m.Groups["digits"].Value.Replace("_", string.Empty);
-                try { return Convert.ToInt64(digits, b).ToString(System.Globalization.CultureInfo.InvariantCulture); }
-                catch { return m.Value; }
+                // Convert.ToInt64 takes bases 2, 8, 10 and 16 only; any base 2..16 is read here.
+                System.Numerics.BigInteger value = 0;
+                foreach (char c in digits)
+                {
+                    int digit = char.IsDigit(c) ? c - '0' : char.IsAsciiLetter(c) ? char.ToLowerInvariant(c) - 'a' + 10 : 99;
+                    if (digit >= b)
+                        throw new Models.ParserException($"the based literal {m.Value} has the digit '{c}', which base {b} does not have", lineNumber, 0, m.Value);
+                    value = value * b + digit;
+                }
+                if (value > long.MaxValue)
+                    throw new Models.ParserException($"the based literal {m.Value} is {value}, larger than an integer can hold", lineNumber, 0, m.Value);
+                return ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
         }
         if (line.Contains('_') && line.Contains('"'))
@@ -154,7 +165,7 @@ public class Tokenizer{
     /// </param>
     public void TokenizeLineAt(string line, int sourceLineZeroBased){
         List<string> tokens = new();
-        line = NormalizeLiterals(line);
+        line = NormalizeLiterals(line, sourceLineZeroBased + 1);
         var preTokens = TokenizeSpaces(line.Trim());
         foreach(var token in preTokens) tokens.AddRange(TokenizeSpecialCharacters(token.Trim()));
         _tokens.Add((tokens, sourceLineZeroBased));
@@ -169,7 +180,7 @@ public class Tokenizer{
     /// <returns>An array of string tokens.</returns>
     public string[] TokenizeLineReturn(string line){
         List<string> tokens = new();
-        line = NormalizeLiterals(line);
+        line = NormalizeLiterals(line, 0);
         var preTokens = TokenizeSpaces(line);
         foreach(var token in preTokens) tokens.AddRange(TokenizeSpecialCharacters(token));
         return tokens.ToArray();
