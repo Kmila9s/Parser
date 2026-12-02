@@ -198,7 +198,7 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// </summary>
     public static ParserException UndeclaredVariable(string varName, Token? token)
     {
-        return new ParserException($"Undeclared variable '{varName}'", token);
+        return new ParserException($"no declaration for \"{varName}\"", token);   // GHDL's words
     }
 
     /// <summary>
