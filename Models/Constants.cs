@@ -314,7 +314,7 @@ public class Constants{
     /// Includes timing ('event, 'stable, 'delayed), range ('high, 'low, 'left, 'right, 'length, 'range),
     /// and introspection ('path_name, 'instance_name) attributes.
     /// </summary>
-    public const string VECTORS_ATTRIBUTES = @"^[_a-zA-Z][_a-zA-Z0-9]*\'(last_value|last_event|last_active|event|stable|quiet|active|transaction|driving|driving_value|delayed|now|path_name|instance_name|base|high|low|left|right|length|range|reverse_range|ascending)";
+    public const string VECTORS_ATTRIBUTES = @"^[_a-zA-Z][_a-zA-Z0-9]*\'(last_value|last_event|last_active|event|stable|quiet|active|transaction|driving|driving_value|delayed|now|path_name|instance_name|base|high|low|left|right|length|range|reverse_range|ascending|pos|val|succ|pred|leftof|rightof|image|value)";
     /// <summary>
     /// VHDL assignment operators. Anchored to prevent partial matches.
     /// &lt;= for signal assignment, := for variable assignment.
