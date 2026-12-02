@@ -69,10 +69,11 @@ public class ParserException : Exception, IRelocatable<ParserException>
     }
 
     /// <summary>
-    /// Initializes a new instance with message, location, and context.
+    /// Initializes a new instance with message, location, and context; <paramref name="innerException"/>
+    /// is the failure it reports, when there is one (rule 25: propagated with its context).
     /// </summary>
-    public ParserException(string message, int line, int col, string? context)
-        : base(FormatMessage(message, line, col, context))
+    public ParserException(string message, int line, int col, string? context, Exception? innerException = null)
+        : base(FormatMessage(message, line, col, context), innerException)
     {
         Reason = message;
         Line = line;
