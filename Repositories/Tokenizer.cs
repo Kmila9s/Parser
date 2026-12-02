@@ -115,7 +115,7 @@ public class Tokenizer{
     /// the literal's meaning; this is the single place every consumer of
     /// literal tokens (synthesis, case choices, engine) benefits from.
     /// </summary>
-    /// <exception cref="Models.ParserException">A based literal with a digit its base does not have, or too large for an integer (GHDL rejects both).</exception>
+    /// <exception cref="Models.ParserException">A based literal with a digit its base does not have (GHDL rejects it; one too large for an integer is read with its exact value and a notice).</exception>
     private static string NormalizeLiterals(string line, int lineNumber)
     {
         if (string.IsNullOrEmpty(line)) return line;
@@ -135,8 +135,10 @@ public class Tokenizer{
                     value = value * b + digit;
                 }
                 if (value > long.MaxValue)
-                    throw new Models.ParserException($"the based literal {m.Value} is {value}, larger than an integer can hold", lineNumber, 0, m.Value);
-                return ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    // GHDL rejects it; Kmila keeps its exact value (rule 26).
+                    Models.ParserNotices.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
+                        $"reads {m.Value} as its exact value {value}", lineNumber);
+                return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
         }
         if (line.Contains('_') && line.Contains('"'))

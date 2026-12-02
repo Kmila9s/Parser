@@ -434,6 +434,12 @@ public class Variable : IValueCell {
     /// </summary>
     public bool IsConstant { get; set; } = false;
     /// <summary>
+    /// True when this row came from a <c>variable</c> (or <c>shared variable</c>) declaration:
+    /// descriptive data the reader uses to give <c>x = e;</c> (which GHDL rejects) the
+    /// assignment the object takes, <c>:=</c> (v3.2.5 I, rule 26).
+    /// </summary>
+    public bool IsVariableObject { get; set; }
+    /// <summary>
     /// True when the declaration gives an explicit initial value (<c>:= …</c>, also a port
     /// default). Objects without one start at their type's LRM default (<c>T'left</c>); the
     /// didactic initial-value policy only seeds objects without one.
