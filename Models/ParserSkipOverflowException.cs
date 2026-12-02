@@ -31,9 +31,9 @@ public sealed class ParserSkipOverflowException : ParserException
     /// <param name="tokenContext">A token snippet showing what the loop was stuck on.</param>
     public ParserSkipOverflowException(string site, int cap, int sourceLine, string tokenContext)
         : base(
-            $"Parser {site} exceeded {cap} iterations near source line {sourceLine}. " +
-            $"Token context: {tokenContext}. " +
-            $"F-G-08 pass 4 safety cap fired — the parser was likely hung on this construct.",
+            // What the user sees: where and what Kmila could not read; the reader and the cap are for the log.
+            $"Kmila could not read the construct near {tokenContext} (it stopped after {cap} steps in {site} " +
+            "without getting past it); check that line, or report it as a Kmila limitation",
             sourceLine,
             0,
             site)
