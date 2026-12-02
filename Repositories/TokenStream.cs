@@ -81,6 +81,41 @@ public class TokenStream
     }
 
     /// <summary>
+    /// Moves the cursor to an absolute token position (one this stream handed out
+    /// through <see cref="Position"/>). A reader that has already consumed the first
+    /// tokens of the next statement (a missing ';') returns to them with this.
+    /// </summary>
+    public void Seek(int position)
+    {
+        if (position < 0 || position > _tokens.Count)
+            throw new ArgumentOutOfRangeException(nameof(position), position,
+                $"internal: token position {position} is outside the stream (0..{_tokens.Count})");
+        _currentPosition = position;
+        _lastToken = position > 0 ? _tokens[position - 1] : null;
+    }
+
+    /// <summary>
+    /// The one "skip this declaration or statement" of the parser: moves past the next
+    /// ';' that is outside parentheses (consuming it), or to the end of the input.
+    /// <paramref name="stopBefore"/> ends the skip early without consuming the token it
+    /// accepts (a reader that must not run past its region, e.g. at 'begin').
+    /// Returns true when a ';' was consumed.
+    /// </summary>
+    public bool SkipPastSemicolon(Func<Token, bool>? stopBefore = null)
+    {
+        int depth = 0;
+        while (Current is { } token)
+        {
+            if (token.Value == "(") depth++;
+            else if (token.Value == ")") depth--;
+            else if (token.Value == ";" && depth <= 0) { MoveNext(); return true; }
+            else if (stopBefore?.Invoke(token) == true) return false;
+            MoveNext();
+        }
+        return false;
+    }
+
+    /// <summary>
     /// Marks the current position for a potential rollback.
     /// </summary>
     public void SetRollBack() => _rollBack = _currentPosition;
