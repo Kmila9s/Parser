@@ -118,6 +118,7 @@ public class Variable : IValueCell {
         ElementShape = other.ElementShape;
         Layout = other.Layout;
         CallRange = other.CallRange;
+        Dimensions = other.Dimensions;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
     }
@@ -128,6 +129,9 @@ public class Variable : IValueCell {
     /// LRM 14.4.2), since it cannot be known when the body is read. Null for any other object.
     /// </summary>
     public string? CallRange { get; set; }
+
+    /// <summary>2 for a two-dimensional array (stored as an array of rows, G127), else 0.</summary>
+    public int Dimensions { get; set; }
 
     /// <summary>
     /// For variables declared with a user array type (e.g. `signal mem : rom_t`
