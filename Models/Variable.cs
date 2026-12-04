@@ -134,6 +134,18 @@ public class Variable : IValueCell {
     public int Dimensions { get; set; }
 
     /// <summary>
+    /// For an alias of an object (G138), the target as written (<c>a(7 downto 4)</c>, <c>r.f</c>): every
+    /// reference to the alias reads and writes it. Null for any other object.
+    /// </summary>
+    public string? AliasOf { get; set; }
+
+    /// <summary>The alias's own index range when its subtype renumbers the target's (<c>alias hi : slv(3 downto 0) is a(7 downto 4)</c>), else null.</summary>
+    public (int Left, int Right, bool Downto)? AliasRange { get; set; }
+
+    /// <summary>The index range of the target part (the slice written, or the whole object's), when static; else null.</summary>
+    public (int Left, int Right, bool Downto)? AliasTargetRange { get; set; }
+
+    /// <summary>
     /// For variables declared with a user array type (e.g. `signal mem : rom_t`
     /// where `rom_t` is `array(0 to 7) of std_logic_vector(7 downto 0)`), the
     /// per-element width in bits. Stays at 0 for scalar / plain vector signals,
