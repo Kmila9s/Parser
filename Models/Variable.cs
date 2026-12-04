@@ -117,9 +117,17 @@ public class Variable : IValueCell {
         ArrayLength = other.ArrayLength;
         ElementShape = other.ElementShape;
         Layout = other.Layout;
+        CallRange = other.CallRange;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
     }
+
+    /// <summary>
+    /// The index range of a subprogram local written with the subprogram's parameters
+    /// (<c>0 to n - 1</c>, <c>w'length - 1 downto 0</c>), as text: elaborated at each call (v3.2.5,
+    /// LRM 14.4.2), since it cannot be known when the body is read. Null for any other object.
+    /// </summary>
+    public string? CallRange { get; set; }
 
     /// <summary>
     /// For variables declared with a user array type (e.g. `signal mem : rom_t`
