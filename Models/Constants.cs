@@ -273,9 +273,9 @@ public class Constants{
     public const string LITERAL_HEX_STRING = "(x|X)\".+\"";
     /// <summary>
     /// Matches boolean literals.
-    /// Values: "true", "false"
+    /// Values: "true", "false" — in any case (<c>TRUE</c>), as every VHDL identifier.
     /// </summary>
-    public const string LITERAL_BOOLEAN = "true|false";
+    public const string LITERAL_BOOLEAN = "(?i:true|false)";
     /// <summary>
     /// Matches std_logic single-bit literals: the nine IEEE 1164 values
     /// 'U' 'X' '0' '1' 'Z' 'W' 'L' 'H' '-' (plus the legacy lower-case 'u'/'z').

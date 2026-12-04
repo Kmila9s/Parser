@@ -118,6 +118,7 @@ public class Variable : IValueCell {
         ElementShape = other.ElementShape;
         Layout = other.Layout;
         CallRange = other.CallRange;
+        CallInitial = other.CallInitial;
         Dimensions = other.Dimensions;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
@@ -129,6 +130,13 @@ public class Variable : IValueCell {
     /// LRM 14.4.2), since it cannot be known when the body is read. Null for any other object.
     /// </summary>
     public string? CallRange { get; set; }
+
+    /// <summary>
+    /// The initial value of a subprogram local that reads objects (<c>variable y : real := abs(x)</c>,
+    /// <c>constant neg : boolean := x &lt; 0.0</c>), as text: evaluated at each call (LRM 14.4.2), since
+    /// the parameters are only known then. Null for any other object.
+    /// </summary>
+    public string? CallInitial { get; set; }
 
     /// <summary>2 for a two-dimensional array (stored as an array of rows, G127), else 0.</summary>
     public int Dimensions { get; set; }
