@@ -262,12 +262,24 @@ public class Variable : IValueCell {
         }
     } }
     /// <summary>
+    /// A type mark in lower case, with numeric_std 2008's other names of its types as their own:
+    /// <c>unresolved_unsigned</c> and <c>u_unsigned</c> are <c>unsigned</c>, <c>unresolved_signed</c> and
+    /// <c>u_signed</c> are <c>signed</c> (VHDL-2008; fixed_pkg uses them, C24b).
+    /// </summary>
+    public static string CanonicalMark(string mark) => mark.ToLowerInvariant() switch
+    {
+        "unresolved_unsigned" or "u_unsigned" => "unsigned",
+        "unresolved_signed" or "u_signed" => "signed",
+        var other => other,
+    };
+
+    /// <summary>
     /// Converts a string representation of a data type to its corresponding DATATYPES enum value.
     /// </summary>
     /// <param name="type">The string value of the data type.</param>
     /// <returns>The <see cref="DATATYPES"/> enum member.</returns>
     public static DATATYPES GetDatatype(string type) {
-        string typeLower = type.ToLower();
+        string typeLower = CanonicalMark(type);
         return typeLower switch {
             "std_logic" => DATATYPES.STD_LOGIC,
             "std_ulogic" => DATATYPES.STD_LOGIC,
