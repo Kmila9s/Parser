@@ -118,6 +118,7 @@ public class Variable : IValueCell {
         ElementShape = other.ElementShape;
         Layout = other.Layout;
         CallRange = other.CallRange;
+        FormalRangePerCall = other.FormalRangePerCall;
         CallInitial = other.CallInitial;
         Dimensions = other.Dimensions;
         if (other.HasDeclaredRange)
@@ -130,6 +131,19 @@ public class Variable : IValueCell {
     /// LRM 14.4.2), since it cannot be known when the body is read. Null for any other object.
     /// </summary>
     public string? CallRange { get; set; }
+
+    /// <summary>
+    /// True for a subprogram formal whose index range is its actual's (an unconstrained formal):
+    /// the body is compiled once and each call gives it its range (v3.2.5 D7).
+    /// </summary>
+    public bool FormalRangePerCall { get; set; }
+
+    /// <summary>
+    /// True when the object's index range is known only at each call of its subprogram: a local
+    /// written with the parameters (<see cref="CallRange"/>) or an unconstrained formal
+    /// (<see cref="FormalRangePerCall"/>). Its attributes and loops over it read the range then.
+    /// </summary>
+    public bool RangePerCall => CallRange is not null || FormalRangePerCall;
 
     /// <summary>
     /// The initial value of a subprogram local that reads objects (<c>variable y : real := abs(x)</c>,
@@ -203,6 +217,13 @@ public class Variable : IValueCell {
         LeftBound = left;
         RightBound = right;
         IsDownto = isDownto;
+    }
+
+    /// <summary>Forgets the declared range (a subprogram slot given back its shape without one, v3.2.5 D7).</summary>
+    public void ClearDeclaredRange()
+    {
+        LeftBound = null;
+        RightBound = null;
     }
 
     /// <summary>
