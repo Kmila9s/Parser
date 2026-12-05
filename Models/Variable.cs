@@ -6,7 +6,7 @@ namespace Parser.Models;
 /// <summary>
 /// Represents a VHDL variable, signal, constant, or port.
 /// </summary>
-public class Variable {
+public class Variable : IValueCell {
     private string _name = string.Empty;
     private string _nameLower = string.Empty;
     /// <summary>
@@ -117,9 +117,55 @@ public class Variable {
         ArrayLength = other.ArrayLength;
         ElementShape = other.ElementShape;
         Layout = other.Layout;
+        CallRange = other.CallRange;
+        FormalRangePerCall = other.FormalRangePerCall;
+        CallInitial = other.CallInitial;
+        Dimensions = other.Dimensions;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
     }
+
+    /// <summary>
+    /// The index range of a subprogram local written with the subprogram's parameters
+    /// (<c>0 to n - 1</c>, <c>w'length - 1 downto 0</c>), as text: elaborated at each call (v3.2.5,
+    /// LRM 14.4.2), since it cannot be known when the body is read. Null for any other object.
+    /// </summary>
+    public string? CallRange { get; set; }
+
+    /// <summary>
+    /// True for a subprogram formal whose index range is its actual's (an unconstrained formal):
+    /// the body is compiled once and each call gives it its range (v3.2.5 D7).
+    /// </summary>
+    public bool FormalRangePerCall { get; set; }
+
+    /// <summary>
+    /// True when the object's index range is known only at each call of its subprogram: a local
+    /// written with the parameters (<see cref="CallRange"/>) or an unconstrained formal
+    /// (<see cref="FormalRangePerCall"/>). Its attributes and loops over it read the range then.
+    /// </summary>
+    public bool RangePerCall => CallRange is not null || FormalRangePerCall;
+
+    /// <summary>
+    /// The initial value of a subprogram local that reads objects (<c>variable y : real := abs(x)</c>,
+    /// <c>constant neg : boolean := x &lt; 0.0</c>), as text: evaluated at each call (LRM 14.4.2), since
+    /// the parameters are only known then. Null for any other object.
+    /// </summary>
+    public string? CallInitial { get; set; }
+
+    /// <summary>2 for a two-dimensional array (stored as an array of rows, G127), else 0.</summary>
+    public int Dimensions { get; set; }
+
+    /// <summary>
+    /// For an alias of an object (G138), the target as written (<c>a(7 downto 4)</c>, <c>r.f</c>): every
+    /// reference to the alias reads and writes it. Null for any other object.
+    /// </summary>
+    public string? AliasOf { get; set; }
+
+    /// <summary>The alias's own index range when its subtype renumbers the target's (<c>alias hi : slv(3 downto 0) is a(7 downto 4)</c>), else null.</summary>
+    public (int Left, int Right, bool Downto)? AliasRange { get; set; }
+
+    /// <summary>The index range of the target part (the slice written, or the whole object's), when static; else null.</summary>
+    public (int Left, int Right, bool Downto)? AliasTargetRange { get; set; }
 
     /// <summary>
     /// For variables declared with a user array type (e.g. `signal mem : rom_t`
@@ -171,6 +217,13 @@ public class Variable {
         LeftBound = left;
         RightBound = right;
         IsDownto = isDownto;
+    }
+
+    /// <summary>Forgets the declared range (a subprogram slot given back its shape without one, v3.2.5 D7).</summary>
+    public void ClearDeclaredRange()
+    {
+        LeftBound = null;
+        RightBound = null;
     }
 
     /// <summary>
@@ -230,12 +283,24 @@ public class Variable {
         }
     } }
     /// <summary>
+    /// A type mark in lower case, with numeric_std 2008's other names of its types as their own:
+    /// <c>unresolved_unsigned</c> and <c>u_unsigned</c> are <c>unsigned</c>, <c>unresolved_signed</c> and
+    /// <c>u_signed</c> are <c>signed</c> (VHDL-2008; fixed_pkg uses them, C24b).
+    /// </summary>
+    public static string CanonicalMark(string mark) => mark.ToLowerInvariant() switch
+    {
+        "unresolved_unsigned" or "u_unsigned" => "unsigned",
+        "unresolved_signed" or "u_signed" => "signed",
+        var other => other,
+    };
+
+    /// <summary>
     /// Converts a string representation of a data type to its corresponding DATATYPES enum value.
     /// </summary>
     /// <param name="type">The string value of the data type.</param>
     /// <returns>The <see cref="DATATYPES"/> enum member.</returns>
     public static DATATYPES GetDatatype(string type) {
-        string typeLower = type.ToLower();
+        string typeLower = CanonicalMark(type);
         return typeLower switch {
             "std_logic" => DATATYPES.STD_LOGIC,
             "std_ulogic" => DATATYPES.STD_LOGIC,
@@ -344,31 +409,53 @@ public class Variable {
     } }
     /// <summary>Backing field for the <see cref="Value"/> property.</summary>
     private object? _value = null;
-    // The activation cell this object forwards to (a subprogram's formal or local, v3.2.2).
-    private Variable? _cell;
 
     /// <summary>
-    /// The object that holds this one's value: itself, or — for a subprogram's formal or
-    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the cell
-    /// of the current activation (for a signal formal, the actual signal itself).
+    /// The object that stands for this one's value: itself, or — for a subprogram's formal or
+    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the object of
+    /// the current activation (for a signal formal, the actual signal itself). A design object is
+    /// still its own (the run's store only holds its value).
     /// </summary>
-    public Variable Cell => _cell is null ? this : _cell.Cell;
-
-    /// <summary>The cell this object forwards to now, or null when it holds its own value.</summary>
-    public Variable? BoundCell => _cell;
-
-    /// <summary>Makes this object forward its value to <paramref name="cell"/> (null: hold its own).</summary>
-    public void BindCell(Variable? cell) => _cell = cell;
+    public Variable Cell => ValueCell is Variable bound ? bound.Cell : this;
 
     /// <summary>
-    /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
+    /// What holds this object's value while a run executes, and its index there: a subprogram body
+    /// (its activations), for its formals, locals and loop parameters (v3.2.5 D7), or a design's
+    /// objects (the run's store), for its ports, signals and process variables (D9); null for any
+    /// other object, which holds its own value.
+    /// </summary>
+    public object? SlotOwner { get; set; }
+
+    /// <summary>The slot of this object in its owner's activations (<see cref="SlotOwner"/>); -1 without an owner.</summary>
+    public int SlotIndex { get; set; } = -1;
+
+    /// <summary>
+    /// The cell an owned object's value is in now (its body's current activation, or the store of the
+    /// run executing on this thread), or null outside any: set once by the engine (v3.2.5 D7/D9;
+    /// replaces binding each object to a cell).
+    /// </summary>
+    public static Func<Variable, IValueCell?>? SlotResolver { get; set; }
+
+    /// <summary>
+    /// The cell that holds this object's value now — the current run's store cell, or the current
+    /// activation's cell of its slot — or null when it holds its own value (v3.2.5 D9).
+    /// </summary>
+    public IValueCell? ValueCell => SlotOwner is not null ? SlotResolver?.Invoke(this) : null;
+
+    /// <summary>The value this object holds itself (its declared one): what a run's cell starts from.</summary>
+    public object OwnValue => _value ?? new();
+
+    /// <summary>
+    /// Gets or sets the value of the variable (in its <see cref="ValueCell"/> while a run or call holds it).
     /// </summary>
     public object Value
     {
-        get => _cell is not null ? _cell.Value : _value ?? new();
+        get => ValueCell is { } cell ? cell.Value : _value ?? new();
         set
         {
-            if (_cell is not null) { _cell.Value = value; return; }
+            // An object cell applies its own type's rule; a store cell holds what this object would.
+            var current = ValueCell;
+            if (current is Variable bound) { bound.Value = value; return; }
             object transformed;
             switch (_dataType)
             {
@@ -403,6 +490,7 @@ public class Variable {
                     transformed = value;
                     break;
             }
+            if (current is not null) { current.Value = transformed; return; }
             _value = transformed;
         }
     }
@@ -429,6 +517,12 @@ public class Variable {
     /// Audit F-G-03 (2026-07-09).
     /// </summary>
     public bool IsConstant { get; set; } = false;
+    /// <summary>
+    /// True when this row came from a <c>variable</c> (or <c>shared variable</c>) declaration:
+    /// descriptive data the reader uses to give <c>x = e;</c> (which GHDL rejects) the
+    /// assignment the object takes, <c>:=</c> (v3.2.5 I, rule 26).
+    /// </summary>
+    public bool IsVariableObject { get; set; }
     /// <summary>
     /// True when the declaration gives an explicit initial value (<c>:= …</c>, also a port
     /// default). Objects without one start at their type's LRM default (<c>T'left</c>); the

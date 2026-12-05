@@ -69,10 +69,11 @@ public class ParserException : Exception, IRelocatable<ParserException>
     }
 
     /// <summary>
-    /// Initializes a new instance with message, location, and context.
+    /// Initializes a new instance with message, location, and context; <paramref name="innerException"/>
+    /// is the failure it reports, when there is one (rule 25: propagated with its context).
     /// </summary>
-    public ParserException(string message, int line, int col, string? context)
-        : base(FormatMessage(message, line, col, context))
+    public ParserException(string message, int line, int col, string? context, Exception? innerException = null)
+        : base(FormatMessage(message, line, col, context), innerException)
     {
         Reason = message;
         Line = line;
@@ -165,12 +166,14 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// <summary>
     /// Formats the error message with token information.
     /// </summary>
+    // The column is left to Diagnostic, which places the token in the source line as written:
+    // the tokenizer only sees trimmed text, so Token.Col is the token's index on its line.
     private static string FormatMessage(string message, Token? token)
     {
         if (token == null)
             return $"{message} at end of input";
 
-        return $"{message} at Line {token.Line + 1}:{token.Col + 1} (found '{token.Value}' of type {token.Type})";
+        return $"{message} at Line {token.Line + 1} (found {token.Describe()})";
     }
 
     /// <summary>
@@ -196,7 +199,7 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// </summary>
     public static ParserException UndeclaredVariable(string varName, Token? token)
     {
-        return new ParserException($"Undeclared variable '{varName}'", token);
+        return new ParserException($"no declaration for \"{varName}\"", token);   // GHDL's words
     }
 
     /// <summary>

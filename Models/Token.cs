@@ -39,6 +39,14 @@ public class Token {
         value.Length > 1 && value[^1] == '\'' && (char.IsLetter(value[0]) || value[0] == '_')
         && IsIdentifierText(value.AsSpan(0, value.Length - 1));
 
+    /// <summary>
+    /// True for the attribute mark of a name that ends in <c>)</c>: the <c>'event</c> of <c>clk_in(i)'event</c>
+    /// (the tick does not follow a name, so the tokenizer leaves it apart).
+    /// </summary>
+    public static bool IsAttributeMarkText(string value) =>
+        value.Length > 1 && value[0] == '\'' && (char.IsLetter(value[1]) || value[1] == '_')
+        && IsIdentifierText(value.AsSpan(1));
+
     private static bool IsIdentifierText(ReadOnlySpan<char> text)
     {
         foreach (char c in text) if (!char.IsLetterOrDigit(c) && c != '_') return false;
@@ -62,4 +70,27 @@ public class Token {
         this.Value = Value;
         this.Type = Type;
     }
+
+    /// <summary>
+    /// The kind of a token as a reader names it ("keyword", "identifier"), for messages: never the
+    /// internal enum name (v3.2.5 H, rule 25).
+    /// </summary>
+    public static string KindName(Constants.TYPE type) => type switch
+    {
+        Constants.TYPE.KEYWORDS => "keyword",
+        Constants.TYPE.IDENTIFIERS => "identifier",
+        Constants.TYPE.OPERATORS => "operator",
+        Constants.TYPE.LITERALS => "literal",
+        Constants.TYPE.QUALIFIED_IDENTIFIERS => "qualified name",
+        Constants.TYPE.PARENTHESIS => "parenthesis",
+        Constants.TYPE.SEPARATORS => "separator",
+        Constants.TYPE.METHODS => "call",
+        Constants.TYPE.TIME_VARIABLES => "time unit",
+        Constants.TYPE.VECTORS_ATTRIBUTES => "attribute",
+        Constants.TYPE.FIELD_SELECTOR => "record field selector",
+        _ => "unrecognized token",
+    };
+
+    /// <summary>The token as a message quotes it: <c>'end' (keyword)</c>.</summary>
+    public string Describe() => $"'{Value}' ({KindName(Type)})";
 }

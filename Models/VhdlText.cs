@@ -125,4 +125,26 @@ public static class VhdlText
         }
         return -1;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex SubprogramHead = new(
+        @"\b(?:(?:pure|impure)\s+)?(?:function|procedure)\s+[a-z_]\w*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex IsKeyword = new(@"\bis\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex BodyEndsOnLine = new(
+        @"\bbegin\b.*\bend\b[^;]*;\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// True when <paramref name="line"/> opens the body of a subprogram that a later line closes:
+    /// the keyword <c>function</c>/<c>procedure</c> (optionally <c>pure</c>/<c>impure</c>) as a word
+    /// followed by a name, then <c>is</c>; false for a declaration without body, a body written on
+    /// one line (G124) and an identifier that merely contains "function" (G128). The line-based
+    /// structural scanners count subprogram nesting with it, so an <c>end name;</c> inside a body
+    /// does not end the architecture.
+    /// </summary>
+    public static bool OpensSubprogramBody(string line)
+    {
+        var head = SubprogramHead.Match(line);
+        if (!head.Success) return false;
+        string rest = line[head.Index..];
+        return IsKeyword.IsMatch(rest) && !BodyEndsOnLine.IsMatch(rest);
+    }
 }

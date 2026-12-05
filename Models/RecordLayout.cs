@@ -15,6 +15,8 @@ public enum FieldKind
     Enum,
     /// <summary>Nested record: the field's own <see cref="RecordLayout"/>.</summary>
     Record,
+    /// <summary><c>real</c>: the 64 bits of the IEEE 754 double (v3.2.5, arrays of reals).</summary>
+    Real,
 }
 
 /// <summary>

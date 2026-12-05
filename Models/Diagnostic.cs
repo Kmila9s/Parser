@@ -45,6 +45,16 @@ public sealed record Diagnostic
     public string Message { get; init; } = string.Empty;
 
     /// <summary>
+    /// The construct is not VHDL that GHDL accepts, but Kmila executed it as the message says
+    /// (rule 26, v3.2.5 I): a warning while simulating, an error for the strict validator
+    /// (<c>kmila check</c>, see <see cref="AsValidated"/>).
+    /// </summary>
+    public bool GhdlRejects { get; init; }
+
+    /// <summary>This diagnostic as the strict validator reports it: a form GHDL rejects is an error.</summary>
+    public Diagnostic AsValidated() => GhdlRejects ? this with { Severity = DiagnosticSeverity.Error } : this;
+
+    /// <summary>
     /// Convenience factory from a <see cref="ParserException"/> — preserves
     /// line + column + message so the existing throw-sites propagate cleanly
     /// into the structured diagnostic stream.
@@ -75,21 +85,29 @@ public sealed record Diagnostic
     /// content is missing, the line is out of range, or the context value
     /// can't be found.
     /// </summary>
-    public static Diagnostic FromException(ParserException ex, string? fileContent)
+    public static Diagnostic FromException(ParserException ex, string? fileContent) =>
+        Placed(FromException(ex), ex, ex.File, fileContent);
+
+    /// <summary>
+    /// <paramref name="basic"/> with its column on <see cref="ISourcePosition.Context"/> in the
+    /// offending source line, when the content, the line and the text are all known; unchanged
+    /// otherwise. A position in another file (G82) cannot be placed in this content.
+    /// </summary>
+    private static Diagnostic Placed(Diagnostic basic, ISourcePosition pos, string? file, string? fileContent) =>
+        file is not null || pos.Line <= 0 ? basic : basic.OnText(pos.Context, fileContent);
+
+    /// <summary>
+    /// This diagnostic with its column range on the first <paramref name="text"/> of its line in
+    /// <paramref name="fileContent"/>; unchanged when the content, the line or the text is unknown
+    /// or not found (the column then stays as given).
+    /// </summary>
+    public Diagnostic OnText(string? text, string? fileContent)
     {
-        var basic = FromException(ex);
-        // A position in another file (G82) cannot be placed in this content.
-        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(ex.Context) || ex.Line <= 0 || ex.File is not null)
-            return basic;
-
+        if (string.IsNullOrEmpty(fileContent) || string.IsNullOrEmpty(text) || !PositionKnown) return this;
         var lines = fileContent.Replace("\r\n", "\n").Split('\n');
-        if (ex.Line - 1 >= lines.Length) return basic;
-
-        var src = lines[ex.Line - 1];
-        int idx = src.IndexOf(ex.Context, StringComparison.Ordinal);
-        if (idx < 0) return basic;
-
-        return Error(basic.Line, idx + 1, ex.Context!.Length, basic.Code, basic.Message);
+        if (Line - 1 >= lines.Length) return this;
+        int idx = lines[Line - 1].IndexOf(text, StringComparison.Ordinal);
+        return idx < 0 ? this : this with { StartColumn = idx + 1, EndColumn = idx + 1 + text.Length };
     }
 
     /// <summary>
@@ -106,7 +124,7 @@ public sealed record Diagnostic
     public static Diagnostic FromAnyException(Exception ex, string? fileContent, string code) => ex switch
     {
         ParserException pex => FromException(pex, fileContent),
-        ISourcePosition pos => Error(pos.Line, pos.Column, 6, code, ex.Message) with { PositionKnown = pos.Line > 0 },
+        ISourcePosition pos => Placed(Error(pos.Line, pos.Column, pos.Context?.Length ?? 6, code, ex.Message) with { PositionKnown = pos.Line > 0, File = (pos as IRelocatable<object>)?.File }, pos, (pos as IRelocatable<object>)?.File, fileContent),
         // No position: the marker goes on line 1 (an editor needs one) and the text says it is unknown.
         _                   => Error(1, 1, 6, code, ex.Message) with { PositionKnown = false },
     };

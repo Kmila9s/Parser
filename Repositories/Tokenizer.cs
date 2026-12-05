@@ -115,7 +115,7 @@ public class Tokenizer{
     /// the literal's meaning; this is the single place every consumer of
     /// literal tokens (synthesis, case choices, engine) benefits from.
     /// </summary>
-    /// <exception cref="Models.ParserException">A based literal with a digit its base does not have, or too large for an integer (GHDL rejects both).</exception>
+    /// <exception cref="Models.ParserException">A based literal with a digit its base does not have (GHDL rejects it; one too large for an integer is read with its exact value and a notice).</exception>
     private static string NormalizeLiterals(string line, int lineNumber)
     {
         if (string.IsNullOrEmpty(line)) return line;
@@ -135,8 +135,10 @@ public class Tokenizer{
                     value = value * b + digit;
                 }
                 if (value > long.MaxValue)
-                    throw new Models.ParserException($"the based literal {m.Value} is {value}, larger than an integer can hold", lineNumber, 0, m.Value);
-                return ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    // GHDL rejects it; Kmila keeps its exact value (rule 26).
+                    Models.ParserNotices.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
+                        $"reads {m.Value} as its exact value {value}", lineNumber);
+                return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
         }
         if (line.Contains('_') && line.Contains('"'))
@@ -146,7 +148,57 @@ public class Tokenizer{
                     ? $"{m.Groups["base"].Value}\"{m.Groups["digits"].Value.Replace("_", string.Empty)}\""
                     : m.Value);
         }
+        if (line.Contains('e') || line.Contains('E'))
+            line = OutsideStrings(line, part => ExponentLiteralRe.Replace(part, m => Positional(m) ?? m.Value));
         return line;
+    }
+
+    /// <summary>
+    /// A decimal literal with an exponent (<c>6.0725293500888142e-01</c>, <c>2.5E+3</c>, <c>1e3</c>): the sign of
+    /// the exponent is not split from it (C24b: the tokenizer read <c>e - 01</c>).
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex ExponentLiteralRe =
+        new(@"(?<![\w.#])(?<int>\d[\d_]*)(?:\.(?<frac>\d[\d_]*))?[eE](?<sign>[+-]?)(?<exp>\d[\d_]*)(?![\w.])",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The literal <paramref name="m"/> written without its exponent, by moving its point (the same value,
+    /// exactly: <c>6.07e-01</c> is <c>0.607</c>, <c>2.5E+3</c> is <c>2500.0</c>); null for an integer with a
+    /// negative exponent, which VHDL does not allow (the text stays as written).
+    /// </summary>
+    private static string? Positional(System.Text.RegularExpressions.Match m)
+    {
+        string whole = m.Groups["int"].Value.Replace("_", ""), fraction = m.Groups["frac"].Value.Replace("_", "");
+        bool real = m.Groups["frac"].Success;
+        if (!int.TryParse(m.Groups["exp"].Value.Replace("_", ""), out int exponent)) return null;
+        if (m.Groups["sign"].Value == "-") exponent = -exponent;
+        if (!real && exponent < 0) return null;
+        string digits = whole + fraction;
+        int point = whole.Length + exponent;   // where the point falls in digits
+        if (point <= 0) digits = new string('0', 1 - point) + digits;
+        else if (point > digits.Length) digits += new string('0', point - digits.Length);
+        point = Math.Max(point, 1);
+        string integer = digits[..point].TrimStart('0'), rest = digits[point..].TrimEnd('0');
+        if (integer.Length == 0) integer = "0";
+        return real ? $"{integer}.{(rest.Length == 0 ? "0" : rest)}" : integer;
+    }
+
+    /// <summary><paramref name="line"/> with <paramref name="rewrite"/> applied to its text outside string literals.</summary>
+    private static string OutsideStrings(string line, Func<string, string> rewrite)
+    {
+        var result = new System.Text.StringBuilder(line.Length);
+        int start = 0;
+        while (start < line.Length)
+        {
+            int quote = line.IndexOf('"', start);
+            if (quote < 0) { result.Append(rewrite(line[start..])); break; }
+            result.Append(rewrite(line[start..quote]));
+            int close = line.IndexOf('"', quote + 1);
+            int end = close < 0 ? line.Length : close + 1;
+            result.Append(line, quote, end - quote);
+            start = end;
+        }
+        return result.ToString();
     }
 
     /// <summary>

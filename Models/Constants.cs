@@ -273,9 +273,9 @@ public class Constants{
     public const string LITERAL_HEX_STRING = "(x|X)\".+\"";
     /// <summary>
     /// Matches boolean literals.
-    /// Values: "true", "false"
+    /// Values: "true", "false" — in any case (<c>TRUE</c>), as every VHDL identifier.
     /// </summary>
-    public const string LITERAL_BOOLEAN = "true|false";
+    public const string LITERAL_BOOLEAN = "(?i:true|false)";
     /// <summary>
     /// Matches std_logic single-bit literals: the nine IEEE 1164 values
     /// 'U' 'X' '0' '1' 'Z' 'W' 'L' 'H' '-' (plus the legacy lower-case 'u'/'z').
@@ -314,7 +314,7 @@ public class Constants{
     /// Includes timing ('event, 'stable, 'delayed), range ('high, 'low, 'left, 'right, 'length, 'range),
     /// and introspection ('path_name, 'instance_name) attributes.
     /// </summary>
-    public const string VECTORS_ATTRIBUTES = @"^[_a-zA-Z][_a-zA-Z0-9]*\'(last_value|last_event|last_active|event|stable|quiet|active|transaction|driving|driving_value|delayed|now|path_name|instance_name|base|high|low|left|right|length|range|reverse_range|ascending)";
+    public const string VECTORS_ATTRIBUTES = @"^[_a-zA-Z][_a-zA-Z0-9]*\'(last_value|last_event|last_active|event|stable|quiet|active|transaction|driving|driving_value|delayed|now|path_name|instance_name|base|high|low|left|right|length|range|reverse_range|ascending|pos|val|succ|pred|leftof|rightof|image|value)";
     /// <summary>
     /// VHDL assignment operators. Anchored to prevent partial matches.
     /// &lt;= for signal assignment, := for variable assignment.
