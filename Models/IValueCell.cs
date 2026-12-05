@@ -1,9 +1,9 @@
 namespace Parser.Models;
 
 /// <summary>
-/// Where an object's value lives while it is bound (v3.2.5 D1): another object (a subprogram
-/// formal bound to its actual, v3.2.2) or a run's value store, so each run of a design starts
-/// from the declared values and the parsed objects stay the design's description.
+/// Where an object's value lives while a run executes (v3.2.5 D1, D9): a call's cell (for a signal
+/// formal, the actual object itself) or a run's store cell, found through
+/// <see cref="Variable.SlotResolver"/>; the parsed objects stay the design's description.
 /// </summary>
 public interface IValueCell
 {

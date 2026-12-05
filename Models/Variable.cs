@@ -413,10 +413,10 @@ public class Variable : IValueCell {
     /// <summary>
     /// The object that stands for this one's value: itself, or — for a subprogram's formal or
     /// local, compiled once and run with a fresh activation per call (v3.2.2) — the object of
-    /// the current activation (for a signal formal, the actual signal itself). An object bound
-    /// to a run's store is still its own (the store only holds the value).
+    /// the current activation (for a signal formal, the actual signal itself). A design object is
+    /// still its own (the run's store only holds its value).
     /// </summary>
-    public Variable Cell => CurrentCell is Variable bound ? bound.Cell : this;
+    public Variable Cell => ValueCell is Variable bound ? bound.Cell : this;
 
     /// <summary>
     /// What holds this object's value while a run executes, and its index there: a subprogram body
@@ -436,28 +436,25 @@ public class Variable : IValueCell {
     /// </summary>
     public static Func<Variable, IValueCell?>? SlotResolver { get; set; }
 
-    // Where this object's value is now: a run's store cell, the current activation's cell of its slot, or none (its own).
-    private IValueCell? CurrentCell => SlotOwner is not null ? SlotResolver?.Invoke(this) : null;
-
     /// <summary>
     /// The cell that holds this object's value now — the current run's store cell, or the current
     /// activation's cell of its slot — or null when it holds its own value (v3.2.5 D9).
     /// </summary>
-    public IValueCell? ValueCell => CurrentCell;
+    public IValueCell? ValueCell => SlotOwner is not null ? SlotResolver?.Invoke(this) : null;
 
     /// <summary>The value this object holds itself (its declared one): what a run's cell starts from.</summary>
     public object OwnValue => _value ?? new();
 
     /// <summary>
-    /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
+    /// Gets or sets the value of the variable (in its <see cref="ValueCell"/> while a run or call holds it).
     /// </summary>
     public object Value
     {
-        get => CurrentCell is { } cell ? cell.Value : _value ?? new();
+        get => ValueCell is { } cell ? cell.Value : _value ?? new();
         set
         {
             // An object cell applies its own type's rule; a store cell holds what this object would.
-            var current = CurrentCell;
+            var current = ValueCell;
             if (current is Variable bound) { bound.Value = value; return; }
             object transformed;
             switch (_dataType)
