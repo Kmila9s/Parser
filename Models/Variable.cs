@@ -409,9 +409,6 @@ public class Variable : IValueCell {
     } }
     /// <summary>Backing field for the <see cref="Value"/> property.</summary>
     private object? _value = null;
-    // Where this object's value lives while bound: an activation cell (a subprogram's formal or
-    // local, v3.2.2) or a run's value store (v3.2.5 D1).
-    private IValueCell? _cell;
 
     /// <summary>
     /// The object that stands for this one's value: itself, or — for a subprogram's formal or
@@ -422,8 +419,10 @@ public class Variable : IValueCell {
     public Variable Cell => CurrentCell is Variable bound ? bound.Cell : this;
 
     /// <summary>
-    /// The owner of the activations that hold this object's value — a subprogram body, for its
-    /// formals, locals and loop parameters — and its slot there (v3.2.5 D7); null for any other object.
+    /// What holds this object's value while a run executes, and its index there: a subprogram body
+    /// (its activations), for its formals, locals and loop parameters (v3.2.5 D7), or a design's
+    /// objects (the run's store), for its ports, signals and process variables (D9); null for any
+    /// other object, which holds its own value.
     /// </summary>
     public object? SlotOwner { get; set; }
 
@@ -431,19 +430,23 @@ public class Variable : IValueCell {
     public int SlotIndex { get; set; } = -1;
 
     /// <summary>
-    /// The cell a slot's value is in now (the engine's current activation of its owner), or null
-    /// outside any: set once by the engine (v3.2.5 D7, replaces binding the slots to each call's cells).
+    /// The cell an owned object's value is in now (its body's current activation, or the store of the
+    /// run executing on this thread), or null outside any: set once by the engine (v3.2.5 D7/D9;
+    /// replaces binding each object to a cell).
     /// </summary>
     public static Func<Variable, IValueCell?>? SlotResolver { get; set; }
 
     // Where this object's value is now: a run's store cell, the current activation's cell of its slot, or none (its own).
-    private IValueCell? CurrentCell => _cell ?? (SlotOwner is not null ? SlotResolver?.Invoke(this) : null);
+    private IValueCell? CurrentCell => SlotOwner is not null ? SlotResolver?.Invoke(this) : null;
 
-    /// <summary>The cell this object forwards to now, or null when it holds its own value.</summary>
-    public IValueCell? BoundCell => _cell;
+    /// <summary>
+    /// The cell that holds this object's value now — the current run's store cell, or the current
+    /// activation's cell of its slot — or null when it holds its own value (v3.2.5 D9).
+    /// </summary>
+    public IValueCell? ValueCell => CurrentCell;
 
-    /// <summary>Makes this object forward its value to <paramref name="cell"/> (null: hold its own).</summary>
-    public void BindCell(IValueCell? cell) => _cell = cell;
+    /// <summary>The value this object holds itself (its declared one): what a run's cell starts from.</summary>
+    public object OwnValue => _value ?? new();
 
     /// <summary>
     /// Gets or sets the value of the variable (of its <see cref="Cell"/> when it forwards).
