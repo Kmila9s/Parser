@@ -419,7 +419,25 @@ public class Variable : IValueCell {
     /// the current activation (for a signal formal, the actual signal itself). An object bound
     /// to a run's store is still its own (the store only holds the value).
     /// </summary>
-    public Variable Cell => _cell is Variable bound ? bound.Cell : this;
+    public Variable Cell => CurrentCell is Variable bound ? bound.Cell : this;
+
+    /// <summary>
+    /// The owner of the activations that hold this object's value — a subprogram body, for its
+    /// formals, locals and loop parameters — and its slot there (v3.2.5 D7); null for any other object.
+    /// </summary>
+    public object? SlotOwner { get; set; }
+
+    /// <summary>The slot of this object in its owner's activations (<see cref="SlotOwner"/>); -1 without an owner.</summary>
+    public int SlotIndex { get; set; } = -1;
+
+    /// <summary>
+    /// The cell a slot's value is in now (the engine's current activation of its owner), or null
+    /// outside any: set once by the engine (v3.2.5 D7, replaces binding the slots to each call's cells).
+    /// </summary>
+    public static Func<Variable, IValueCell?>? SlotResolver { get; set; }
+
+    // Where this object's value is now: a run's store cell, the current activation's cell of its slot, or none (its own).
+    private IValueCell? CurrentCell => _cell ?? (SlotOwner is not null ? SlotResolver?.Invoke(this) : null);
 
     /// <summary>The cell this object forwards to now, or null when it holds its own value.</summary>
     public IValueCell? BoundCell => _cell;
@@ -432,11 +450,12 @@ public class Variable : IValueCell {
     /// </summary>
     public object Value
     {
-        get => _cell is not null ? _cell.Value : _value ?? new();
+        get => CurrentCell is { } cell ? cell.Value : _value ?? new();
         set
         {
             // An object cell applies its own type's rule; a store cell holds what this object would.
-            if (_cell is Variable bound) { bound.Value = value; return; }
+            var current = CurrentCell;
+            if (current is Variable bound) { bound.Value = value; return; }
             object transformed;
             switch (_dataType)
             {
@@ -471,7 +490,7 @@ public class Variable : IValueCell {
                     transformed = value;
                     break;
             }
-            if (_cell is not null) { _cell.Value = transformed; return; }
+            if (current is not null) { current.Value = transformed; return; }
             _value = transformed;
         }
     }
