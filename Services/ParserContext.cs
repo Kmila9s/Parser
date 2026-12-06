@@ -36,6 +36,9 @@ public sealed class ParserContext
     /// <summary>The type names the imported libraries declare (the «did you mean» hints read them).</summary>
     public UserTypeRegistry Types { get; } = new();
 
+    /// <summary>The analysis' parse counters (<see cref="ParseProfile"/>).</summary>
+    public ParseProfile.Counters Profile { get; } = new();
+
     /// <summary>Makes this context <see cref="Current"/> until the returned scope is disposed (the previous one comes back).</summary>
     public Scope Enter()
     {
