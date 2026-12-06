@@ -18,14 +18,13 @@ namespace Parser.Services;
 /// </remarks>
 public sealed class UserTypeRegistry
 {
-    private static readonly UserTypeRegistry _instance = new();
-    /// <summary>Process-wide singleton.</summary>
-    public static UserTypeRegistry Instance => _instance;
+    /// <summary>The type names of the current analysis (<see cref="ParserContext"/>, v3.2.7 C1).</summary>
+    public static UserTypeRegistry Instance => ParserContext.Current.Types;
 
     private readonly HashSet<string> _names =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private UserTypeRegistry() { }
+    internal UserTypeRegistry() { }
 
     /// <summary>Records a user-defined type name. No-op for null / empty.</summary>
     public void Register(string name)
