@@ -141,6 +141,15 @@ public class Tokenizer{
                 return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
         }
+        if (lineNumber > 0 && line.Contains('_'))
+            OutsideStrings(line, part =>
+            {
+                // G140: GHDL rejects an identifier that ends with '_' (IEEE 1076 15.4.2); Kmila reads it as written.
+                foreach (System.Text.RegularExpressions.Match m in TrailingUnderscoreRe.Matches(part))
+                    Models.ParserNotices.Report("GHDL-IDENTIFIER-UNDERSCORE", m.Value, "an identifier cannot finish with '_'",
+                        $"reads '{m.Value}' as the name written", lineNumber);
+                return part;
+            });
         if (line.Contains('_') && line.Contains('"'))
         {
             line = BitStringLiteralRe.Replace(line, m =>
@@ -152,6 +161,10 @@ public class Tokenizer{
             line = OutsideStrings(line, part => ExponentLiteralRe.Replace(part, m => Positional(m) ?? m.Value));
         return line;
     }
+
+    /// <summary>An identifier that ends with '_' (G140), outside character literals and extended identifiers.</summary>
+    private static readonly System.Text.RegularExpressions.Regex TrailingUnderscoreRe =
+        new(@"(?<![\w\\'])[A-Za-z][A-Za-z0-9_]*_(?!\w)", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     /// <summary>
     /// A decimal literal with an exponent (<c>6.0725293500888142e-01</c>, <c>2.5E+3</c>, <c>1e3</c>): the sign of
