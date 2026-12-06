@@ -49,6 +49,23 @@ public static class TypeMarks
     public static bool IsBitVector(string typeMark) =>
         BitVectorMarks.Contains(typeMark) || SignedMarks.Contains(typeMark) || UnsignedMarks.Contains(typeMark);
 
+    private static readonly HashSet<string> BitBasedMarks = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bit", "bit_vector", "boolean", "boolean_vector",
+    };
+
+    /// <summary>
+    /// The LRM initial value (<c>T'left</c>) of one logic element of an object, a composite's element
+    /// or a record field of <paramref name="typeMark"/> and <paramref name="type"/>: <c>'0'</c> for the
+    /// types over <c>bit</c> and <c>boolean</c> (and numeric_bit's <c>signed</c>/<c>unsigned</c> when
+    /// <paramref name="numericIsBit"/>), <c>'U'</c> for the std_ulogic family and any other mark (G146).
+    /// </summary>
+    public static char LogicLeft(string? typeMark, Constants.DATATYPES type, bool numericIsBit) =>
+        type is Constants.DATATYPES.BIT or Constants.DATATYPES.BOOLEAN
+        || typeMark is not null && (BitBasedMarks.Contains(typeMark)
+            || numericIsBit && (SignedMarks.Contains(typeMark) || UnsignedMarks.Contains(typeMark)))
+            ? '0' : 'U';
+
     /// <summary>The numeric interpretation of a vector of <paramref name="typeMark"/>.</summary>
     public static Signedness SignednessOf(string? typeMark) =>
         typeMark is null ? Signedness.None
