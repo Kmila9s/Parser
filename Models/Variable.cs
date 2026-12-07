@@ -361,22 +361,7 @@ public class Variable {
                 else
                 {
                     var val = Convert.ToString(Value) == "System.Object" ? "U" : Convert.ToString(Value);
-                    // Handle (others => 'X') aggregate pattern
-                    if (val != null && val.StartsWith("(others=>"))
-                    {
-                        // Extract the fill character and expand to size
-                        char fillChar = val.Contains("0") ? '0' : (val.Contains("1") ? '1' : 'U');
-                        Value = new string(fillChar, value);
-                        _size = value;
-                    }
-                    // Handle (concat:...) expression pattern - couldn't evaluate at parse time
-                    else if (val != null && val.StartsWith("(concat:"))
-                    {
-                        // Use the declared size with undefined value (U)
-                        Value = new string('U', value);
-                        _size = value;
-                    }
-                    else if (value != 0)
+                    if (value != 0)
                     {
                         if (val?.Length != value && !IsPort && val != "U")
                         {
