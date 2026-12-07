@@ -9,7 +9,20 @@ namespace Parser.Services;
 public sealed class ParserContext
 {
     /// <summary>A context whose notices go to <paramref name="notices"/> (null: nobody reads them).</summary>
-    public ParserContext(Action<string, string, string, string, int>? notices = null) => Notices = notices;
+    public ParserContext(Action<string, string, string, string, int>? notices = null) : this(notices, new(), new()) { }
+
+    private ParserContext(Action<string, string, string, string, int>? notices, UserTypeRegistry types, ParseProfile.Counters profile)
+    {
+        Notices = notices;
+        Types = types;
+        Profile = profile;
+    }
+
+    /// <summary>
+    /// The same analysis (its type names and counters) with its notices going to <paramref name="notices"/>: the text of
+    /// another file read inside it (a subprogram body of a package in another file) reports in that file.
+    /// </summary>
+    public ParserContext WithNotices(Action<string, string, string, string, int>? notices) => new(notices, Types, Profile);
 
     /// <summary>
     /// Where a form GHDL rejects goes: its code, the text it is about (to place the column), what GHDL says,
@@ -26,8 +39,8 @@ public sealed class ParserContext
         Notices?.Invoke(code, subject, ghdl, executedAs, line);
 
     /// <summary>The type names the imported libraries declare (the «did you mean» hints read them).</summary>
-    public UserTypeRegistry Types { get; } = new();
+    public UserTypeRegistry Types { get; }
 
     /// <summary>The analysis' parse counters (<see cref="ParseProfile"/>).</summary>
-    public ParseProfile.Counters Profile { get; } = new();
+    public ParseProfile.Counters Profile { get; }
 }
