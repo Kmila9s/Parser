@@ -156,20 +156,22 @@ public class Constants{
         if (string.IsNullOrEmpty(unknown)) return null;
         if (KNOWN_TYPE_NAMES.Contains(unknown)) return null;
         if (userTypes.IsKnown(unknown)) return null;
+        // User-imported library types live alongside the canonical ones in the suggestion space, read back with the
+        // casing the library declared.
+        return Closest(unknown, KNOWN_TYPE_NAMES.Concat(userTypes.All), maxDistance: 2);
+    }
 
+    /// <summary>
+    /// The candidate nearest to <paramref name="unknown"/> (case ignored) within <paramref name="maxDistance"/> edits,
+    /// as the candidate is spelled; the first of equally near ones; null when none is that near — the «did you mean» of
+    /// a misspelled name.
+    /// </summary>
+    public static string? Closest(string unknown, IEnumerable<string> candidates, int maxDistance)
+    {
         var needle = unknown.ToLowerInvariant();
         string? best = null;
-        int bestDist = 3; // strictly less than 3 → distance ≤ 2 → typo
-        foreach (var name in KNOWN_TYPE_NAMES)
-        {
-            int d = LevenshteinDistance(needle, name);
-            if (d < bestDist) { bestDist = d; best = name; }
-        }
-        // User-imported library types live alongside the canonical ones in
-        // the suggestion space. We compare against the original casing the
-        // library declared so the message reads back the user's chosen
-        // identifier rather than a forced lowercase form.
-        foreach (var name in userTypes.All)
+        int bestDist = maxDistance + 1;
+        foreach (var name in candidates)
         {
             int d = LevenshteinDistance(needle, name.ToLowerInvariant());
             if (d < bestDist) { bestDist = d; best = name; }
@@ -179,7 +181,7 @@ public class Constants{
 
     /// <summary>
     /// Classic O(n·m) Levenshtein edit distance with a rolling two-row
-    /// buffer. Used by <see cref="FindTypoSuggestion"/>; kept internal so
+    /// buffer. Used by <see cref="Closest"/>; kept internal so
     /// callers don't reach for it directly — there are better libraries
     /// when distance-on-large-strings becomes a hot path.
     /// </summary>
