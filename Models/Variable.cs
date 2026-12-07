@@ -6,7 +6,7 @@ namespace Parser.Models;
 /// <summary>
 /// Represents a VHDL variable, signal, constant, or port.
 /// </summary>
-public class Variable : IValueCell {
+public class Variable {
     private string _name = string.Empty;
     private string _nameLower = string.Empty;
     /// <summary>
@@ -91,12 +91,12 @@ public class Variable : IValueCell {
     public bool IsInteger => _dataType is DATATYPES.INTEGER or DATATYPES.NATURAL && EnumLiterals is null && EnumTypeName is null;
 
     /// <summary>
-    /// A fresh object with this one's name, current value, type, size and
-    /// declared shape — the per-call copy of a function/procedure local.
+    /// A fresh object with this one's name, type, size and declared shape, holding <paramref name="value"/> (by default
+    /// its declared value) — the per-call copy of a function/procedure local, or a run's value with this object's shape.
     /// </summary>
-    public Variable CloneShaped()
+    public Variable CloneShaped(object? value = null)
     {
-        var clone = new Variable(Name, Value?.ToString() ?? string.Empty, Type) { Size = Size };
+        var clone = new Variable(Name, (value ?? _value ?? new())?.ToString() ?? string.Empty, Type) { Size = Size };
         clone.CopyShapeFrom(this);
         return clone;
     }
@@ -411,18 +411,11 @@ public class Variable : IValueCell {
     private object? _value = null;
 
     /// <summary>
-    /// The object that stands for this one's value: itself, or — for a subprogram's formal or
-    /// local, compiled once and run with a fresh activation per call (v3.2.2) — the object of
-    /// the current activation (for a signal formal, the actual signal itself). A design object is
-    /// still its own (the run's store only holds its value).
-    /// </summary>
-    public Variable Cell => ValueCell is Variable bound ? bound.Cell : this;
-
-    /// <summary>
     /// What holds this object's value while a run executes, and its index there: a subprogram body
     /// (its activations), for its formals, locals and loop parameters (v3.2.5 D7), or a design's
-    /// objects (the run's store), for its ports, signals and process variables (D9); null for any
-    /// other object, which holds its own value.
+    /// objects (the run's store), for its ports, signals, process variables and process loop parameters
+    /// (D9, v3.2.7 C3b); null for any other object. The run resolves it through its evaluation context
+    /// (v3.2.7 C3b): the object itself only declares — its value is the declared one.
     /// </summary>
     public object? SlotOwner { get; set; }
 
@@ -430,68 +423,41 @@ public class Variable : IValueCell {
     public int SlotIndex { get; set; } = -1;
 
     /// <summary>
-    /// The cell an owned object's value is in now (its body's current activation, or the store of the
-    /// run executing on this thread), or null outside any: set once by the engine (v3.2.5 D7/D9;
-    /// replaces binding each object to a cell).
-    /// </summary>
-    public static Func<Variable, IValueCell?>? SlotResolver { get; set; }
-
-    /// <summary>
-    /// The cell that holds this object's value now — the current run's store cell, or the current
-    /// activation's cell of its slot — or null when it holds its own value (v3.2.5 D9).
-    /// </summary>
-    public IValueCell? ValueCell => SlotOwner is not null ? SlotResolver?.Invoke(this) : null;
-
-    /// <summary>The value this object holds itself (its declared one): what a run's cell starts from.</summary>
-    public object OwnValue => _value ?? new();
-
-    /// <summary>
-    /// Gets or sets the value of the variable (in its <see cref="ValueCell"/> while a run or call holds it).
+    /// The value of the object: its declared value, or the one written to it outside any run. A run holds its
+    /// objects' values in cells of its own and reads them through its evaluation context (v3.2.7 C3b).
     /// </summary>
     public object Value
     {
-        get => ValueCell is { } cell ? cell.Value : _value ?? new();
-        set
+        get => _value ?? new();
+        set => _value = Transform(value);
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> as this object holds it (its type's rule: a logic value without quotes, the text of a
+    /// string or character literal): what writing it to this object, or to the run's cell of it, stores.
+    /// </summary>
+    public object Transform(object? value)
+    {
+        switch (_dataType)
         {
-            // An object cell applies its own type's rule; a store cell holds what this object would.
-            var current = ValueCell;
-            if (current is Variable bound) { bound.Value = value; return; }
-            object transformed;
-            switch (_dataType)
-            {
-                case DATATYPES.STD_LOGIC:
-                case DATATYPES.STD_LOGIC_VECTOR:
-                    if (value == null)
-                    {
-                        transformed = "U";
-                    }
-                    // F-G-08 (2026-07-15): fast path — engine-driven writes
-                    // land as already-clean strings. Avoid two allocations
-                    // (Replace × 2) per assignment when the input has no
-                    // quotes to strip. Falls back to the general path only
-                    // for source-parsed literals like `"1010"` or `'1'`.
-                    else if (value is string s)
-                    {
-                        if (s.Length == 0 || (s.IndexOf('"') < 0 && s.IndexOf('\'') < 0))
-                            transformed = s;
-                        else
-                            transformed = s.Replace("\"", "").Replace("'", "");
-                    }
-                    else
-                    {
-                        transformed = value.ToString()?.Replace("\"", "").Replace("'", "") ?? throw new Exception("Malformed variable");
-                    }
-                    break;
-                case DATATYPES.STRING:
-                case DATATYPES.CHARACTER:
-                    transformed = value is string text ? UnquoteText(text) : value;
-                    break;
-                default:
-                    transformed = value;
-                    break;
-            }
-            if (current is not null) { current.Value = transformed; return; }
-            _value = transformed;
+            case DATATYPES.STD_LOGIC:
+            case DATATYPES.STD_LOGIC_VECTOR:
+                if (value == null) return "U";
+                // F-G-08 (2026-07-15): fast path — engine-driven writes
+                // land as already-clean strings. Avoid two allocations
+                // (Replace × 2) per assignment when the input has no
+                // quotes to strip. Falls back to the general path only
+                // for source-parsed literals like `"1010"` or `'1'`.
+                if (value is string s)
+                    return s.Length == 0 || (s.IndexOf('"') < 0 && s.IndexOf('\'') < 0) ? s : s.Replace("\"", "").Replace("'", "");
+                return value.ToString()?.Replace("\"", "").Replace("'", "")
+                    ?? throw new InvalidOperationException(
+                        $"the value written to \"{Name}\" ({_dataType}) is a {value.GetType().Name} with no text; a logic object stores the text of its bits");
+            case DATATYPES.STRING:
+            case DATATYPES.CHARACTER:
+                return value is string text ? UnquoteText(text) : value!;
+            default:
+                return value!;
         }
     }
     /// <summary>
