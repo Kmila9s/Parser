@@ -438,9 +438,15 @@ public class Variable {
     /// <paramref name="value"/> as this object holds it (its type's rule: a logic value without quotes, the text of a
     /// string or character literal): what writing it to this object, or to the run's cell of it, stores.
     /// </summary>
-    public object Transform(object? value)
+    public object Transform(object? value) => Transform(value, _dataType, Name);
+
+    /// <summary>
+    /// <paramref name="value"/> as an object of type <paramref name="type"/> holds it (<see cref="Transform(object?)"/>);
+    /// <paramref name="name"/> names the object in an error.
+    /// </summary>
+    public static object Transform(object? value, DATATYPES type, string? name = null)
     {
-        switch (_dataType)
+        switch (type)
         {
             case DATATYPES.STD_LOGIC:
             case DATATYPES.STD_LOGIC_VECTOR:
@@ -454,7 +460,7 @@ public class Variable {
                     return s.Length == 0 || (s.IndexOf('"') < 0 && s.IndexOf('\'') < 0) ? s : s.Replace("\"", "").Replace("'", "");
                 return value.ToString()?.Replace("\"", "").Replace("'", "")
                     ?? throw new InvalidOperationException(
-                        $"the value written to \"{Name}\" ({_dataType}) is a {value.GetType().Name} with no text; a logic object stores the text of its bits");
+                        $"the value written to \"{name}\" ({type}) is a {value.GetType().Name} with no text; a logic object stores the text of its bits");
             case DATATYPES.STRING:
             case DATATYPES.CHARACTER:
                 return value is string text ? UnquoteText(text) : value!;
