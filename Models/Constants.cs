@@ -149,12 +149,13 @@ public class Constants{
     /// historical behaviour.
     /// </remarks>
     /// <param name="unknown">The identifier captured in source.</param>
+    /// <param name="userTypes">The type names the analysis' imported libraries declare.</param>
     /// <returns>The suggested canonical type, or null when no close match exists.</returns>
-    public static string? FindTypoSuggestion(string unknown)
+    public static string? FindTypoSuggestion(string unknown, Parser.Services.UserTypeRegistry userTypes)
     {
         if (string.IsNullOrEmpty(unknown)) return null;
         if (KNOWN_TYPE_NAMES.Contains(unknown)) return null;
-        if (Parser.Services.UserTypeRegistry.Instance.IsKnown(unknown)) return null;
+        if (userTypes.IsKnown(unknown)) return null;
 
         var needle = unknown.ToLowerInvariant();
         string? best = null;
@@ -168,7 +169,7 @@ public class Constants{
         // the suggestion space. We compare against the original casing the
         // library declared so the message reads back the user's chosen
         // identifier rather than a forced lowercase form.
-        foreach (var name in Parser.Services.UserTypeRegistry.Instance.All)
+        foreach (var name in userTypes.All)
         {
             int d = LevenshteinDistance(needle, name.ToLowerInvariant());
             if (d < bestDist) { bestDist = d; best = name; }

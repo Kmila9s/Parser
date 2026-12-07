@@ -51,11 +51,16 @@ public class Tokenizer{
     /// <summary>Current 0-based line index being processed; advanced by <see cref="ReadString"/>.</summary>
     private int _currentLine = 0;
 
+    /// <summary>The analysis this tokenizer reads for (its notices and counters).</summary>
+    private readonly ParserContext _context;
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="Tokenizer"/> class.
+    /// A tokenizer for the analysis of <paramref name="context"/>: the forms GHDL rejects that it reads anyway go to
+    /// its notices, and its work to its counters (v3.2.7 C3c1).
     /// </summary>
-    public Tokenizer()
+    public Tokenizer(ParserContext context)
     {
+        _context = context;
         LastError = "";
         _tokens = new();
         _typeDictionary = new();
@@ -116,7 +121,7 @@ public class Tokenizer{
     /// literal tokens (synthesis, case choices, engine) benefits from.
     /// </summary>
     /// <exception cref="Models.ParserException">A based literal with a digit its base does not have (GHDL rejects it; one too large for an integer is read with its exact value and a notice).</exception>
-    private static string NormalizeLiterals(string line, int lineNumber)
+    private string NormalizeLiterals(string line, int lineNumber)
     {
         if (string.IsNullOrEmpty(line)) return line;
         if (line.Contains('#'))
@@ -136,7 +141,7 @@ public class Tokenizer{
                 }
                 if (value > long.MaxValue)
                     // GHDL rejects it; Kmila keeps its exact value (rule 26).
-                    Models.ParserNotices.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
+                    _context.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
                         $"reads {m.Value} as its exact value {value}", lineNumber);
                 return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
@@ -146,7 +151,7 @@ public class Tokenizer{
             {
                 // G140: GHDL rejects an identifier that ends with '_' (IEEE 1076 15.4.2); Kmila reads it as written.
                 foreach (System.Text.RegularExpressions.Match m in TrailingUnderscoreRe.Matches(part))
-                    Models.ParserNotices.Report("GHDL-IDENTIFIER-UNDERSCORE", m.Value, "an identifier cannot finish with '_'",
+                    _context.Report("GHDL-IDENTIFIER-UNDERSCORE", m.Value, "an identifier cannot finish with '_'",
                         $"reads '{m.Value}' as the name written", lineNumber);
                 return part;
             });
@@ -419,7 +424,7 @@ public class Tokenizer{
         if (_profileStopwatch != null)
         {
             _profileStopwatch.Stop();
-            ParseProfile.RecordTokenizerEvaluateToken(_profileStopwatch.ElapsedTicks);
+            _context.Profile.RecordTokenizerEvaluateToken(_profileStopwatch.ElapsedTicks);
         }
         return result;
     }

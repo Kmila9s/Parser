@@ -30,76 +30,58 @@ public static class ParseProfile
     /// </summary>
     public sealed class Counters
     {
-        internal long ExpressionCompileCount, ExpressionCompileTicks;
+        private long _expressionCompileCount, _expressionCompileTicks;
         // Always counted (not gated on Enabled): the guard that a simulation compiles
         // nothing once elaborated (v3.2.2) reads it in every test run.
-        internal long CompileCount;
-        internal long TokenizerEvaluateTokenCount, TokenizerEvaluateTokenTicks;
-        internal long SyntetizeAssignationsCount, SyntetizeAssignationsTicks;
+        private long _compileCount;
+        private long _tokenizerEvaluateTokenCount, _tokenizerEvaluateTokenTicks;
+        private long _syntetizeAssignationsCount, _syntetizeAssignationsTicks;
+
+        /// <summary>
+        /// Number of times VHDL text was compiled (an expression, a time expression,
+        /// a case choice…) in this analysis (its load and the runs of its design). Counted always:
+        /// a simulation must compile nothing once elaborated (v3.2.2, compile once).
+        /// </summary>
+        public long CompileCount => Interlocked.Read(ref _compileCount);
+
+        /// <summary>Record one compilation of VHDL text (see <see cref="CompileCount"/>).</summary>
+        public void RecordCompile() => Interlocked.Increment(ref _compileCount);
+
+        /// <summary>Record a completed expression compilation (also counted by <see cref="CompileCount"/>).</summary>
+        public void RecordExpressionCompile(long stopwatchTicks)
+        {
+            Interlocked.Increment(ref _compileCount);
+            if (!Enabled) return;
+            Interlocked.Increment(ref _expressionCompileCount);
+            Interlocked.Add(ref _expressionCompileTicks, stopwatchTicks);
+        }
+
+        /// <summary>Record a Tokenizer.EvaluateToken invocation.</summary>
+        public void RecordTokenizerEvaluateToken(long stopwatchTicks)
+        {
+            if (!Enabled) return;
+            Interlocked.Increment(ref _tokenizerEvaluateTokenCount);
+            Interlocked.Add(ref _tokenizerEvaluateTokenTicks, stopwatchTicks);
+        }
+
+        /// <summary>Record an Architecture.SyntetizeAssingations invocation.</summary>
+        public void RecordSyntetizeAssignations(long stopwatchTicks)
+        {
+            if (!Enabled) return;
+            Interlocked.Increment(ref _syntetizeAssignationsCount);
+            Interlocked.Add(ref _syntetizeAssignationsTicks, stopwatchTicks);
+        }
+
+        /// <summary>
+        /// Produce a single-line summary matching the KMILA_SIM_PHASE_TRACE
+        /// convention. Callers gate on <see cref="Enabled"/> before emit.
+        /// </summary>
+        public string Summarize() =>
+            $"[kmila-parse-profile] " +
+            $"ExpressionCompile={Interlocked.Read(ref _expressionCompileCount)} in {TicksToMs(Interlocked.Read(ref _expressionCompileTicks))}ms | " +
+            $"TokenizerEvaluateToken={Interlocked.Read(ref _tokenizerEvaluateTokenCount)} in {TicksToMs(Interlocked.Read(ref _tokenizerEvaluateTokenTicks))}ms | " +
+            $"SyntetizeAssignations={Interlocked.Read(ref _syntetizeAssignationsCount)} in {TicksToMs(Interlocked.Read(ref _syntetizeAssignationsTicks))}ms";
     }
-
-    private static Counters Current => ParserContext.Current.Profile;
-
-    /// <summary>Number of expression compilations recorded in the current analysis.</summary>
-    public static long ExpressionCompileCount => Interlocked.Read(ref Current.ExpressionCompileCount);
-    /// <summary>Total time spent compiling expressions, in milliseconds.</summary>
-    public static long ExpressionCompileMs => TicksToMs(Interlocked.Read(ref Current.ExpressionCompileTicks));
-    /// <summary>Number of tokenizer EvaluateToken calls recorded.</summary>
-    public static long TokenizerEvaluateTokenCount => Interlocked.Read(ref Current.TokenizerEvaluateTokenCount);
-    /// <summary>Total time spent in tokenizer EvaluateToken, in milliseconds.</summary>
-    public static long TokenizerEvaluateTokenMs => TicksToMs(Interlocked.Read(ref Current.TokenizerEvaluateTokenTicks));
-    /// <summary>Number of SyntetizeAssignations calls recorded.</summary>
-    public static long SyntetizeAssignationsCount => Interlocked.Read(ref Current.SyntetizeAssignationsCount);
-    /// <summary>Total time spent in SyntetizeAssignations, in milliseconds.</summary>
-    public static long SyntetizeAssignationsMs => TicksToMs(Interlocked.Read(ref Current.SyntetizeAssignationsTicks));
-
-    /// <summary>
-    /// Number of times VHDL text was compiled (an expression, a time expression,
-    /// a case choice…) in the current analysis (its load and the runs of its design). Counted always:
-    /// a simulation must compile nothing once elaborated (v3.2.2, compile once).
-    /// </summary>
-    public static long CompileCount => Interlocked.Read(ref Current.CompileCount);
-
-    /// <summary>Record one compilation of VHDL text (see <see cref="CompileCount"/>).</summary>
-    public static void RecordCompile() => Interlocked.Increment(ref Current.CompileCount);
-
-    /// <summary>Record a completed expression compilation (also counted by <see cref="CompileCount"/>).</summary>
-    public static void RecordExpressionCompile(long stopwatchTicks)
-    {
-        var counters = Current;
-        Interlocked.Increment(ref counters.CompileCount);
-        if (!Enabled) return;
-        Interlocked.Increment(ref counters.ExpressionCompileCount);
-        Interlocked.Add(ref counters.ExpressionCompileTicks, stopwatchTicks);
-    }
-
-    /// <summary>Record a Tokenizer.EvaluateToken invocation.</summary>
-    public static void RecordTokenizerEvaluateToken(long stopwatchTicks)
-    {
-        if (!Enabled) return;
-        var counters = Current;
-        Interlocked.Increment(ref counters.TokenizerEvaluateTokenCount);
-        Interlocked.Add(ref counters.TokenizerEvaluateTokenTicks, stopwatchTicks);
-    }
-
-    /// <summary>Record an Architecture.SyntetizeAssingations invocation.</summary>
-    public static void RecordSyntetizeAssignations(long stopwatchTicks)
-    {
-        if (!Enabled) return;
-        var counters = Current;
-        Interlocked.Increment(ref counters.SyntetizeAssignationsCount);
-        Interlocked.Add(ref counters.SyntetizeAssignationsTicks, stopwatchTicks);
-    }
-
-    /// <summary>
-    /// Produce a single-line summary matching the KMILA_SIM_PHASE_TRACE
-    /// convention. Callers gate on <see cref="Enabled"/> before emit.
-    /// </summary>
-    public static string Summarize() =>
-        $"[kmila-parse-profile] " +
-        $"ExpressionCompile={ExpressionCompileCount} in {ExpressionCompileMs}ms | " +
-        $"TokenizerEvaluateToken={TokenizerEvaluateTokenCount} in {TokenizerEvaluateTokenMs}ms | " +
-        $"SyntetizeAssignations={SyntetizeAssignationsCount} in {SyntetizeAssignationsMs}ms";
 
     private static long TicksToMs(long ticks) =>
         (long)(ticks * 1000.0 / Stopwatch.Frequency);

@@ -1,8 +1,8 @@
 namespace Parser.Services;
 
 /// <summary>
-/// Process-wide catalogue of user-defined VHDL type names the build pipeline
-/// has resolved. Populated by the host (typically
+/// The catalogue of user-defined VHDL type names one analysis has resolved
+/// (<see cref="ParserContext.Types"/>, v3.2.7 C1). Populated by the host (typically
 /// <c>ProgramBuilder.EnsureLibrariesCompiledForBuildAsync</c>) right before
 /// the parser walks the file, from the <see cref="Type"/>-kind symbols
 /// returned by <c>LibraryCompiler</c>. Consulted by
@@ -12,15 +12,11 @@ namespace Parser.Services;
 /// "did you mean" hint instead of an opaque UNKNOWN data type.
 /// </summary>
 /// <remarks>
-/// Singleton-by-convention mirrors <c>FunctionRegistry</c> in
-/// <c>Interpreter.Services</c>. Comparison is case-insensitive — VHDL
+/// One per analysis, passed explicitly (v3.2.7 C3c1). Comparison is case-insensitive — VHDL
 /// identifiers are case-folded.
 /// </remarks>
 public sealed class UserTypeRegistry
 {
-    /// <summary>The type names of the current analysis (<see cref="ParserContext"/>, v3.2.7 C1).</summary>
-    public static UserTypeRegistry Instance => ParserContext.Current.Types;
-
     private readonly HashSet<string> _names =
         new(StringComparer.OrdinalIgnoreCase);
 
