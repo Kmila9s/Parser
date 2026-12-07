@@ -103,7 +103,8 @@ public class Variable {
 
     /// <summary>
     /// Copies the declared shape of <paramref name="other"/> — custom/enum type
-    /// names, array geometry, declared range and record layout — onto this object.
+    /// names, array geometry, declared index range, scalar subtype range (<c>natural</c>,
+    /// <c>range 0 to 9</c>: its bound check, v3.2.7 C4c) and record layout — onto this object.
     /// The single way to give a re-created local (function/procedure frames,
     /// materialised constants) the same indexing/field rules as its declaration.
     /// </summary>
@@ -121,6 +122,7 @@ public class Variable {
         FormalRangePerCall = other.FormalRangePerCall;
         CallInitial = other.CallInitial;
         Dimensions = other.Dimensions;
+        ScalarRange = other.ScalarRange;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
     }
