@@ -212,10 +212,10 @@ public class Constants{
     /// <summary>
     /// A list of special characters used for tokenization.
     /// </summary>
-    public static List<string> SPECIALS_CHARACTERS = new(){
+    public static readonly IReadOnlyList<string> SPECIALS_CHARACTERS = [
         "(", ")", "{", "}", "[", "]", ",", ";", "-", "+", "*", "/", "%", "#", "!", "@", "$", "^", "&",
         "=", ":", "<", ">", "?", "|"
-    };
+    ];
 
     #region Regular Expressions for Token Classification
 

@@ -41,11 +41,4 @@ public sealed class UserTypeRegistry
     /// Every registered type name. Iteration order is not guaranteed.
     /// </summary>
     public IEnumerable<string> All => _names;
-
-    /// <summary>
-    /// Drops every entry. Callers (build orchestration code) invoke this at
-    /// the start of each build pass so stale entries from a previously-built
-    /// project can't leak into the next one's suggestions.
-    /// </summary>
-    public void Clear() => _names.Clear();
 }
