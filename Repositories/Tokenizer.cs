@@ -315,7 +315,7 @@ public class Tokenizer{
     /// </summary>
     private List<string> TokenizeSpecialCharacters(string line){
         try{
-            List<string> tokens = new(), separators = new(){ "?/=", "??", "?=", ":=", "<=", "=>", "**", "/=", ">="};
+            List<string> tokens = new();
             // F-G-12a (2026-07-18): removed `if(line.StartsWith("--")) return new();`
             // — this was a per-token safety net for the days when
             // TokenizeSpaces couldn't reliably strip line comments; it
@@ -336,36 +336,26 @@ public class Tokenizer{
                 tokens.AddRange(TokenizeSpecialCharacters(line[(literal.Index + literal.Length)..]));
                 return tokens;
             }
-            foreach(var separator in separators){
-                if(line.Contains(separator)){
-                    var splitted = line.Split(separator);
-                    var begin = splitted[0];
-                    var end = splitted[1];
-                    tokens.AddRange(TokenizeSpecialCharacters(begin));
-                    tokens.Add(separator);
-                    tokens.AddRange(TokenizeSpecialCharacters(end));
-                    break;
-                }
+            if(FirstOf(line, Separators) is { } separator){
+                var splitted = line.Split(separator);
+                tokens.AddRange(TokenizeSpecialCharacters(splitted[0]));
+                tokens.Add(separator);
+                tokens.AddRange(TokenizeSpecialCharacters(splitted[1]));
+                return tokens;
             }
-            if(separators.Any(line.Contains)) return tokens;
             // Verify if exists any special character on the string "line"
-            if(!Constants.SPECIALS_CHARACTERS.Any(line.Contains)){
+            if(FirstOf(line, Constants.SPECIALS_CHARACTERS) is not { } specialCharacter){
                 tokens.Add(line);
             }else{
-                foreach(var specialCharacter in Constants.SPECIALS_CHARACTERS){
-                    if(line.Contains(specialCharacter)){
-                        int index = line.IndexOf(specialCharacter);
-                        var begin = line.Substring(0, index);
-                        string end = string.Empty;
-                        if(index < line.Length && (line.Length - index - 1) > 0)
-                            end = line.Substring(index + 1, line.Length - index - 1);
-                        tokens.AddRange(TokenizeSpecialCharacters(begin));
-                        tokens.Add(specialCharacter);
-                        if(!String.IsNullOrEmpty(end))
-                            tokens.AddRange(TokenizeSpecialCharacters(end));
-                        break;
-                    }
-                }
+                int index = line.IndexOf(specialCharacter, StringComparison.Ordinal);
+                var begin = line.Substring(0, index);
+                string end = string.Empty;
+                if(index < line.Length && (line.Length - index - 1) > 0)
+                    end = line.Substring(index + 1, line.Length - index - 1);
+                tokens.AddRange(TokenizeSpecialCharacters(begin));
+                tokens.Add(specialCharacter);
+                if(!String.IsNullOrEmpty(end))
+                    tokens.AddRange(TokenizeSpecialCharacters(end));
             }
             
             return tokens;
@@ -373,6 +363,18 @@ public class Tokenizer{
             LastError = ex.Message;
         }
         return new();
+    }
+
+    // The compound delimiters, split before the one-character ones.
+    private static readonly string[] Separators = ["?/=", "??", "?=", ":=", "<=", "=>", "**", "/=", ">="];
+
+    // The first of the list that occurs in the line, in the list's order (by index and without delegates: it runs
+    // for every piece of every line, v3.2.7 S5).
+    private static string? FirstOf(string line, IReadOnlyList<string> list)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (line.Contains(list[i], StringComparison.Ordinal)) return list[i];
+        return null;
     }
     /// <summary>
     /// Evaluates all raw tokens and classifies them into <see cref="Token"/> objects.
