@@ -29,7 +29,7 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// <summary>The message without its position (what <see cref="Relocated"/> re-formats).</summary>
     public string Reason { get; } = string.Empty;
 
-    private ParserException(string reason, int line, int col, string? context, ParseExceptions? code, string file, Exception inner)
+    private ParserException(string reason, int line, int col, string? context, ParseExceptions? code, string file, Exception? inner)
         : base(FormatMessage(reason, line, col, context, file), inner)
     {
         Reason = reason;
@@ -56,6 +56,12 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
     public ParserException(string message) : base(message) { Reason = message; }
+
+    /// <summary>
+    /// An error at <paramref name="line"/>:<paramref name="col"/> of <paramref name="file"/>, a file other than the
+    /// text being parsed (a clause read before the parse, as a <c>use</c> of a library that is not there).
+    /// </summary>
+    public static ParserException InFile(string reason, string file, int line, int col) => new(reason, line, col, null, null, file, null);
 
     /// <summary>
     /// Initializes a new instance with message and location.

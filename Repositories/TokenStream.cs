@@ -30,11 +30,11 @@ public class TokenStream
     /// (package declarations and bodies, entity scans). Each token carries the line it
     /// sits on in the source: <paramref name="lines"/> start at 1-based line
     /// <paramref name="firstLine"/> of their file and blank lines are counted, so an error
-    /// cites the line the user wrote.
+    /// cites the line the user wrote. <paramref name="context"/> is the analysis it reads for.
     /// </summary>
-    public static TokenStream FromLines(IEnumerable<string> lines, int firstLine = 1)
+    public static TokenStream FromLines(Services.ParserContext context, IEnumerable<string> lines, int firstLine = 1)
     {
-        var tokenizer = new Tokenizer();
+        var tokenizer = new Tokenizer(context);
         int index = firstLine - 1; // 0-based, as Token.Line
         foreach (var line in lines)
         {

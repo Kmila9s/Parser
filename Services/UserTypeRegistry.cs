@@ -1,8 +1,8 @@
 namespace Parser.Services;
 
 /// <summary>
-/// Process-wide catalogue of user-defined VHDL type names the build pipeline
-/// has resolved. Populated by the host (typically
+/// The catalogue of user-defined VHDL type names one analysis has resolved
+/// (<see cref="ParserContext.Types"/>, v3.2.7 C1). Populated by the host (typically
 /// <c>ProgramBuilder.EnsureLibrariesCompiledForBuildAsync</c>) right before
 /// the parser walks the file, from the <see cref="Type"/>-kind symbols
 /// returned by <c>LibraryCompiler</c>. Consulted by
@@ -12,20 +12,15 @@ namespace Parser.Services;
 /// "did you mean" hint instead of an opaque UNKNOWN data type.
 /// </summary>
 /// <remarks>
-/// Singleton-by-convention mirrors <c>FunctionRegistry</c> in
-/// <c>Interpreter.Services</c>. Comparison is case-insensitive — VHDL
+/// One per analysis, passed explicitly (v3.2.7 C3c1). Comparison is case-insensitive — VHDL
 /// identifiers are case-folded.
 /// </remarks>
 public sealed class UserTypeRegistry
 {
-    private static readonly UserTypeRegistry _instance = new();
-    /// <summary>Process-wide singleton.</summary>
-    public static UserTypeRegistry Instance => _instance;
-
     private readonly HashSet<string> _names =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private UserTypeRegistry() { }
+    internal UserTypeRegistry() { }
 
     /// <summary>Records a user-defined type name. No-op for null / empty.</summary>
     public void Register(string name)
@@ -46,11 +41,4 @@ public sealed class UserTypeRegistry
     /// Every registered type name. Iteration order is not guaranteed.
     /// </summary>
     public IEnumerable<string> All => _names;
-
-    /// <summary>
-    /// Drops every entry. Callers (build orchestration code) invoke this at
-    /// the start of each build pass so stale entries from a previously-built
-    /// project can't leak into the next one's suggestions.
-    /// </summary>
-    public void Clear() => _names.Clear();
 }

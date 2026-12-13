@@ -51,11 +51,16 @@ public class Tokenizer{
     /// <summary>Current 0-based line index being processed; advanced by <see cref="ReadString"/>.</summary>
     private int _currentLine = 0;
 
+    /// <summary>The analysis this tokenizer reads for (its notices and counters).</summary>
+    private readonly ParserContext _context;
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="Tokenizer"/> class.
+    /// A tokenizer for the analysis of <paramref name="context"/>: the forms GHDL rejects that it reads anyway go to
+    /// its notices, and its work to its counters (v3.2.7 C3c1).
     /// </summary>
-    public Tokenizer()
+    public Tokenizer(ParserContext context)
     {
+        _context = context;
         LastError = "";
         _tokens = new();
         _typeDictionary = new();
@@ -116,7 +121,7 @@ public class Tokenizer{
     /// literal tokens (synthesis, case choices, engine) benefits from.
     /// </summary>
     /// <exception cref="Models.ParserException">A based literal with a digit its base does not have (GHDL rejects it; one too large for an integer is read with its exact value and a notice).</exception>
-    private static string NormalizeLiterals(string line, int lineNumber)
+    private string NormalizeLiterals(string line, int lineNumber)
     {
         if (string.IsNullOrEmpty(line)) return line;
         if (line.Contains('#'))
@@ -136,7 +141,7 @@ public class Tokenizer{
                 }
                 if (value > long.MaxValue)
                     // GHDL rejects it; Kmila keeps its exact value (rule 26).
-                    Models.ParserNotices.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
+                    _context.Report("GHDL-LITERAL-RANGE", m.Value, "literal beyond integer bounds",
                         $"reads {m.Value} as its exact value {value}", lineNumber);
                 return value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
@@ -146,7 +151,7 @@ public class Tokenizer{
             {
                 // G140: GHDL rejects an identifier that ends with '_' (IEEE 1076 15.4.2); Kmila reads it as written.
                 foreach (System.Text.RegularExpressions.Match m in TrailingUnderscoreRe.Matches(part))
-                    Models.ParserNotices.Report("GHDL-IDENTIFIER-UNDERSCORE", m.Value, "an identifier cannot finish with '_'",
+                    _context.Report("GHDL-IDENTIFIER-UNDERSCORE", m.Value, "an identifier cannot finish with '_'",
                         $"reads '{m.Value}' as the name written", lineNumber);
                 return part;
             });
@@ -310,7 +315,7 @@ public class Tokenizer{
     /// </summary>
     private List<string> TokenizeSpecialCharacters(string line){
         try{
-            List<string> tokens = new(), separators = new(){ "?/=", "??", "?=", ":=", "<=", "=>", "**", "/=", ">="};
+            List<string> tokens = new();
             // F-G-12a (2026-07-18): removed `if(line.StartsWith("--")) return new();`
             // — this was a per-token safety net for the days when
             // TokenizeSpaces couldn't reliably strip line comments; it
@@ -331,36 +336,26 @@ public class Tokenizer{
                 tokens.AddRange(TokenizeSpecialCharacters(line[(literal.Index + literal.Length)..]));
                 return tokens;
             }
-            foreach(var separator in separators){
-                if(line.Contains(separator)){
-                    var splitted = line.Split(separator);
-                    var begin = splitted[0];
-                    var end = splitted[1];
-                    tokens.AddRange(TokenizeSpecialCharacters(begin));
-                    tokens.Add(separator);
-                    tokens.AddRange(TokenizeSpecialCharacters(end));
-                    break;
-                }
+            if(FirstOf(line, Separators) is { } separator){
+                var splitted = line.Split(separator);
+                tokens.AddRange(TokenizeSpecialCharacters(splitted[0]));
+                tokens.Add(separator);
+                tokens.AddRange(TokenizeSpecialCharacters(splitted[1]));
+                return tokens;
             }
-            if(separators.Any(line.Contains)) return tokens;
             // Verify if exists any special character on the string "line"
-            if(!Constants.SPECIALS_CHARACTERS.Any(line.Contains)){
+            if(FirstOf(line, Constants.SPECIALS_CHARACTERS) is not { } specialCharacter){
                 tokens.Add(line);
             }else{
-                foreach(var specialCharacter in Constants.SPECIALS_CHARACTERS){
-                    if(line.Contains(specialCharacter)){
-                        int index = line.IndexOf(specialCharacter);
-                        var begin = line.Substring(0, index);
-                        string end = string.Empty;
-                        if(index < line.Length && (line.Length - index - 1) > 0)
-                            end = line.Substring(index + 1, line.Length - index - 1);
-                        tokens.AddRange(TokenizeSpecialCharacters(begin));
-                        tokens.Add(specialCharacter);
-                        if(!String.IsNullOrEmpty(end))
-                            tokens.AddRange(TokenizeSpecialCharacters(end));
-                        break;
-                    }
-                }
+                int index = line.IndexOf(specialCharacter, StringComparison.Ordinal);
+                var begin = line.Substring(0, index);
+                string end = string.Empty;
+                if(index < line.Length && (line.Length - index - 1) > 0)
+                    end = line.Substring(index + 1, line.Length - index - 1);
+                tokens.AddRange(TokenizeSpecialCharacters(begin));
+                tokens.Add(specialCharacter);
+                if(!String.IsNullOrEmpty(end))
+                    tokens.AddRange(TokenizeSpecialCharacters(end));
             }
             
             return tokens;
@@ -368,6 +363,18 @@ public class Tokenizer{
             LastError = ex.Message;
         }
         return new();
+    }
+
+    // The compound delimiters, split before the one-character ones.
+    private static readonly string[] Separators = ["?/=", "??", "?=", ":=", "<=", "=>", "**", "/=", ">="];
+
+    // The first of the list that occurs in the line, in the list's order (by index and without delegates: it runs
+    // for every piece of every line, v3.2.7 S5).
+    private static string? FirstOf(string line, IReadOnlyList<string> list)
+    {
+        for (int i = 0; i < list.Count; i++)
+            if (line.Contains(list[i], StringComparison.Ordinal)) return list[i];
+        return null;
     }
     /// <summary>
     /// Evaluates all raw tokens and classifies them into <see cref="Token"/> objects.
@@ -419,7 +426,7 @@ public class Tokenizer{
         if (_profileStopwatch != null)
         {
             _profileStopwatch.Stop();
-            ParseProfile.RecordTokenizerEvaluateToken(_profileStopwatch.ElapsedTicks);
+            _context.Profile.RecordTokenizerEvaluateToken(_profileStopwatch.ElapsedTicks);
         }
         return result;
     }
