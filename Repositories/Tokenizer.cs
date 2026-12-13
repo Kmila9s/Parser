@@ -273,7 +273,7 @@ public class Tokenizer{
     private List<string> TokenizeSpaces(string line){
         try{
             line = line.Trim();
-            if(line.StartsWith("//")) return new();
+            if(line.StartsWith("//", StringComparison.Ordinal)) return new();
             // Line comment out, but never a `--` inside a string literal (F-G-12a).
             line = VhdlText.StripLineComment(line);
             if(String.IsNullOrEmpty(line)) return new();
@@ -397,7 +397,7 @@ public class Tokenizer{
     /// <returns>A classified <see cref="Token"/>.</returns>
     private Token EvaluateToken(string token){
         var _profileStopwatch = ParseProfile.Enabled ? System.Diagnostics.Stopwatch.StartNew() : null;
-        var evaluationToken = token.ToLower();
+        var evaluationToken = token.ToLowerInvariant();
         Token result;
         if(_keywordsRegex.IsMatch(evaluationToken))
             result = new(token, Constants.TYPE.KEYWORDS);
@@ -409,7 +409,7 @@ public class Tokenizer{
             result = new(token, Constants.TYPE.LITERALS);
         else if(_qualifiedIdentifiersRegex.IsMatch(evaluationToken))
             result = new(token, Constants.TYPE.QUALIFIED_IDENTIFIERS);
-        else if(_timeRegex.IsMatch(token.ToLower()))
+        else if(_timeRegex.IsMatch(token.ToLowerInvariant()))
             result = new(token, Constants.TYPE.TIME_VARIABLES);
         else if(_identifiersRegex.IsMatch(evaluationToken))
             result = new(token, Constants.TYPE.IDENTIFIERS);
