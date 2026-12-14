@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Globalization;
 using static Parser.Models.Constants;
 
 namespace Parser.Models;
@@ -332,7 +333,7 @@ public class Variable {
     /// </summary>
     /// <returns>The value as a string, or an empty string if null.</returns>
     public override string ToString() =>
-        Convert.ToString(Value ?? string.Empty) ?? string.Empty;
+        Convert.ToString(Value ?? string.Empty, CultureInfo.InvariantCulture) ?? string.Empty;
     /// <summary>Backing field for the <see cref="Size"/> property.</summary>
     private int _size = 0;
     /// <summary>
@@ -360,7 +361,8 @@ public class Variable {
                 }
                 else
                 {
-                    var val = Convert.ToString(Value) == "System.Object" ? "U" : Convert.ToString(Value);
+                    var text = Convert.ToString(Value, CultureInfo.InvariantCulture);
+                    var val = text == "System.Object" ? "U" : text;
                     if (value != 0)
                     {
                         if (val?.Length != value && !IsPort && val != "U")
