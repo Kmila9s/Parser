@@ -361,7 +361,8 @@ public class Variable {
                 }
                 else
                 {
-                    var val = Convert.ToString(Value, CultureInfo.InvariantCulture) == "System.Object" ? "U" : Convert.ToString(Value, CultureInfo.InvariantCulture);
+                    var text = Convert.ToString(Value, CultureInfo.InvariantCulture);
+                    var val = text == "System.Object" ? "U" : text;
                     if (value != 0)
                     {
                         if (val?.Length != value && !IsPort && val != "U")
