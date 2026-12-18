@@ -1,6 +1,6 @@
 namespace Parser.Models;
 
-/// <summary>How a record field's bits encode its value (see <c>Interpreter.Models.FieldCodec</c>).</summary>
+/// <summary>How a record field's bits encode its value (see <c>Interpreter.Vhdl.Models.FieldCodec</c>).</summary>
 public enum FieldKind
 {
     /// <summary><c>std_logic</c>/<c>bit</c>: one character.</summary>
