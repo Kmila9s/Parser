@@ -33,7 +33,7 @@ public sealed class ParserContext
     /// <summary>
     /// Reports a form GHDL rejects that the parser reads anyway (rule 26, v3.2.5 I): its code, the text it is about,
     /// what GHDL says, how Kmila reads it, and its 1-based line. The parser does not know the analysis' diagnostic
-    /// log; the load that runs it gives the sink (<c>Interpreter.Services.SkipDiagnosticLog</c>).
+    /// log; the load that runs it gives the sink (<c>Interpreter.Vhdl.Analysis.SkipDiagnosticLog</c>).
     /// </summary>
     public void Report(string code, string subject, string ghdl, string executedAs, int line) =>
         Notices?.Invoke(code, subject, ghdl, executedAs, line);
