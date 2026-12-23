@@ -399,17 +399,6 @@ public class Variable {
     /// <summary>Backing field for the <see cref="Value"/> property.</summary>
     private object? _value = null;
 
-    /// <summary>
-    /// What holds this object's value while a run executes, and its index there: a subprogram body
-    /// (its activations), for its formals, locals and loop parameters (v3.2.5 D7), or a design's
-    /// objects (the run's store), for its ports, signals, process variables and process loop parameters
-    /// (D9, v3.2.7 C3b); null for any other object. The run resolves it through its evaluation context
-    /// (v3.2.7 C3b): the object itself only declares — its value is the declared one.
-    /// </summary>
-    public object? SlotOwner { get; set; }
-
-    /// <summary>The slot of this object in its owner's activations (<see cref="SlotOwner"/>); -1 without an owner.</summary>
-    public int SlotIndex { get; set; } = -1;
 
     /// <summary>
     /// The value of the object: its declared value, or the one written to it outside any run. A run holds its
