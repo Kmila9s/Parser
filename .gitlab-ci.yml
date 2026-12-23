@@ -7,6 +7,8 @@ include:
     file: '/commit-guard.yml'
   - project: 'kmila-9s/ci-templates'
     file: '/downstream-fanout.yml'
+  - project: 'kmila-9s/ci-templates'
+    file: '/siblings.yml'
 
 stages:
   - test
@@ -16,7 +18,11 @@ stages:
 unit-test:
     stage: test
     image: mcr.microsoft.com/dotnet/sdk:10.0
+    variables:
+      # Parser references Core (the error contract, v3.3.3 N1): ci-templates/siblings.yml clones it beside this repo.
+      SIBLINGS: "Core"
     script:
+      - !reference [.clone-siblings, script]
       - dotnet --info
       - dotnet workload install maui-android
       # Parser is a library (v3.0.1): its tests live in Tests/Unit/Kmila.Engine.Tests.
