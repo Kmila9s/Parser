@@ -137,7 +137,7 @@ public sealed record Diagnostic
     /// anything else by its message.
     /// </summary>
     public static string Describe(Exception ex, string file, string? fileContent = null) =>
-        ex is ParserException or ISourcePosition ? FromAnyException(ex, fileContent, "ERROR").Format(file) : ex.Message;
+        ex is ISourcePosition ? FromAnyException(ex, fileContent, "ERROR").Format(file) : ex.Message;
 
     /// <summary>
     /// False when the failure carried no position: <see cref="Line"/> is 1 only so an editor can
