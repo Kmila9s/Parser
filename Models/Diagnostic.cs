@@ -1,3 +1,5 @@
+using Interpreter.Engine.Models;
+
 namespace Parser.Models;
 
 /// <summary>

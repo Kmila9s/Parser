@@ -1,33 +1,19 @@
 namespace Parser.Models;
+using Interpreter.Engine.Models;
 using static Parser.Models.Constants;
 using static Parser.Models.Constants.ParseExceptions;
 
 /// <summary>
 /// Represents errors that occur during VHDL parsing.
 /// Provides detailed error messages with line:col information and context.
+/// An error of the design (<see cref="SourceException"/>, v3.3.3 N1): its line, column, context, file (an error of an
+/// elaborated design located back in the child's file, G82) and its reason without the position (what
+/// <see cref="Relocated"/> re-formats) are the base's.
 /// </summary>
-public class ParserException : Exception, IRelocatable<ParserException>
+public class ParserException : SourceException, IRelocatable<ParserException>
 {
-    /// <summary>Gets the line number where the error occurred (1-based).</summary>
-    public int Line { get; }
-
-    /// <summary>Gets the column number where the error occurred (1-based).</summary>
-    public int Column { get; }
-
     /// <summary>Gets the error code if one was specified.</summary>
     public ParseExceptions? ErrorCode { get; }
-
-    /// <summary>Gets additional context about the error (e.g., token value, variable name).</summary>
-    public string? Context { get; }
-
-    /// <summary>
-    /// The source file the position is in, when it is not the parsed text itself (an
-    /// error of an elaborated design located back in the child's file, G82); null otherwise.
-    /// </summary>
-    public string? File { get; }
-
-    /// <summary>The message without its position (what <see cref="Relocated"/> re-formats).</summary>
-    public string Reason { get; } = string.Empty;
 
     private ParserException(string reason, int line, int col, string? context, ParseExceptions? code, string file, Exception? inner)
         : base(FormatMessage(reason, line, col, context, file), inner)

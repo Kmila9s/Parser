@@ -25,5 +25,11 @@
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
   </PropertyGroup>
 
+  <!-- The platform's error contract (ISourcePosition, IRelocatable, SourceException) lives in the language-neutral core
+       since v3.3.3 N1; Core references nothing, so Parser stays the lowest front-end assembly above it. -->
+  <ItemGroup>
+    <ProjectReference Include="../Core/Interpreter.Core.csproj" />
+  </ItemGroup>
+
 
 </Project>
