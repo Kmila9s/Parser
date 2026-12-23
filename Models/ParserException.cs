@@ -1,44 +1,22 @@
 namespace Parser.Models;
+using Interpreter.Engine.Models;
 using static Parser.Models.Constants;
 using static Parser.Models.Constants.ParseExceptions;
 
 /// <summary>
 /// Represents errors that occur during VHDL parsing.
 /// Provides detailed error messages with line:col information and context.
+/// An error of the design (<see cref="SourceException"/>, v3.3.3 N1): its line, column, context, file (an error of an
+/// elaborated design located back in the child's file, G82) and its reason without the position (what
+/// <see cref="Relocated"/> re-formats) are the base's.
 /// </summary>
-public class ParserException : Exception, IRelocatable<ParserException>
+public class ParserException : SourceException, IRelocatable<ParserException>
 {
-    /// <summary>Gets the line number where the error occurred (1-based).</summary>
-    public int Line { get; }
-
-    /// <summary>Gets the column number where the error occurred (1-based).</summary>
-    public int Column { get; }
-
     /// <summary>Gets the error code if one was specified.</summary>
     public ParseExceptions? ErrorCode { get; }
 
-    /// <summary>Gets additional context about the error (e.g., token value, variable name).</summary>
-    public string? Context { get; }
-
-    /// <summary>
-    /// The source file the position is in, when it is not the parsed text itself (an
-    /// error of an elaborated design located back in the child's file, G82); null otherwise.
-    /// </summary>
-    public string? File { get; }
-
-    /// <summary>The message without its position (what <see cref="Relocated"/> re-formats).</summary>
-    public string Reason { get; } = string.Empty;
-
     private ParserException(string reason, int line, int col, string? context, ParseExceptions? code, string file, Exception? inner)
-        : base(FormatMessage(reason, line, col, context, file), inner)
-    {
-        Reason = reason;
-        Line = line;
-        Column = col;
-        Context = context;
-        ErrorCode = code;
-        File = file;
-    }
+        : base(FormatMessage(reason, line, col, context, file), reason, line, col, context, file, inner) => ErrorCode = code;
 
     /// <summary>
     /// This error located at <paramref name="line"/> of <paramref name="file"/> (the
@@ -49,13 +27,13 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserException"/> class.
     /// </summary>
-    public ParserException() : base("Unknown parsing error") { Reason = Message; }
+    public ParserException() : this("Unknown parsing error") { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserException"/> class with a specified error message.
     /// </summary>
     /// <param name="message">The message that describes the error.</param>
-    public ParserException(string message) : base(message) { Reason = message; }
+    public ParserException(string message) : base(message, message) { }
 
     /// <summary>
     /// An error at <paramref name="line"/>:<paramref name="col"/> of <paramref name="file"/>, a file other than the
@@ -67,96 +45,49 @@ public class ParserException : Exception, IRelocatable<ParserException>
     /// Initializes a new instance with message and location.
     /// </summary>
     public ParserException(string message, int line, int col)
-        : base(FormatMessage(message, line, col, null))
-    {
-        Reason = message;
-        Line = line;
-        Column = col;
-    }
+        : base(FormatMessage(message, line, col, null), message, line, col) { }
 
     /// <summary>
     /// Initializes a new instance with message, location, and context; <paramref name="innerException"/>
     /// is the failure it reports, when there is one (rule 25: propagated with its context).
     /// </summary>
     public ParserException(string message, int line, int col, string? context, Exception? innerException = null)
-        : base(FormatMessage(message, line, col, context), innerException)
-    {
-        Reason = message;
-        Line = line;
-        Column = col;
-        Context = context;
-    }
+        : base(FormatMessage(message, line, col, context), message, line, col, context, inner: innerException) { }
 
     /// <summary>
     /// Initializes a new instance with a token for location information.
     /// </summary>
     public ParserException(string message, Token? token)
-        : base(FormatMessage(message, token))
-    {
-        Reason = message;
-        if (token != null)
-        {
-            Line = token.Line + 1;
-            Column = token.Col + 1;
-            Context = token.Value;
-        }
-    }
+        : base(FormatMessage(message, token), message, token is null ? 0 : token.Line + 1, token is null ? 0 : token.Col + 1, token?.Value) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserException"/> class with a specified error message and a reference to the inner exception that is the cause of this exception.
     /// </summary>
-    public ParserException(string message, Exception innerException) : base(message, innerException) { Reason = message; }
+    public ParserException(string message, Exception innerException) : base(message, message, inner: innerException) { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserException"/> class with a specific error code.
     /// </summary>
     /// <param name="ExceptionCode">The error code from <see cref="ParseExceptions"/>.</param>
-    public ParserException(ParseExceptions ExceptionCode) : base(GetErrorDescription(ExceptionCode))
-    {
-        Reason = Message;
-        ErrorCode = ExceptionCode;
-    }
+    public ParserException(ParseExceptions ExceptionCode) : this(GetErrorDescription(ExceptionCode)) => ErrorCode = ExceptionCode;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParserException"/> class with a specific error code and line/column numbers.
     /// </summary>
     public ParserException(ParseExceptions ExceptionCode, int line, int col)
-        : base(FormatMessage(GetErrorDescription(ExceptionCode), line, col, null))
-    {
-        Reason = GetErrorDescription(ExceptionCode);
-        ErrorCode = ExceptionCode;
-        Line = line;
-        Column = col;
-    }
+        : this(GetErrorDescription(ExceptionCode), line, col) => ErrorCode = ExceptionCode;
 
     /// <summary>
     /// Initializes a new instance with error code, location, and context.
     /// </summary>
     public ParserException(ParseExceptions ExceptionCode, int line, int col, string? context)
-        : base(FormatMessage(GetErrorDescription(ExceptionCode), line, col, context))
-    {
-        Reason = GetErrorDescription(ExceptionCode);
-        ErrorCode = ExceptionCode;
-        Line = line;
-        Column = col;
-        Context = context;
-    }
+        : this(GetErrorDescription(ExceptionCode), line, col, context) => ErrorCode = ExceptionCode;
 
     /// <summary>
     /// Initializes a new instance with error code and token.
     /// </summary>
     public ParserException(ParseExceptions ExceptionCode, Token? token)
-        : base(FormatMessage(GetErrorDescription(ExceptionCode), token))
-    {
-        Reason = GetErrorDescription(ExceptionCode);
-        ErrorCode = ExceptionCode;
-        if (token != null)
-        {
-            Line = token.Line + 1;
-            Column = token.Col + 1;
-            Context = token.Value;
-        }
-    }
+        : this(GetErrorDescription(ExceptionCode), token) => ErrorCode = ExceptionCode;
 
     /// <summary>
     /// Formats the error message with location and context.

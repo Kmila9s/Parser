@@ -1,3 +1,4 @@
+using Interpreter.Engine.Models;
 using Parser.Models;
 
 namespace Parser.Repositories;
