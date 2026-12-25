@@ -124,6 +124,7 @@ public class Variable {
         CallInitial = other.CallInitial;
         Dimensions = other.Dimensions;
         ScalarRange = other.ScalarRange;
+        RealRange = other.RealRange;
         if (other.HasDeclaredRange)
             SetDeclaredRange(other.LeftBound!.Value, other.RightBound!.Value, other.IsDownto);
     }
@@ -484,6 +485,12 @@ public class Variable {
     /// or null for an unconstrained integer or a non-integer object.
     /// </summary>
     public (long Low, long High)? ScalarRange { get; set; }
+
+    /// <summary>
+    /// The range of a real subtype (<c>subtype prob is real range 0.0 to 1.0</c>), lowest bound first: a value outside it is
+    /// GHDL's <c>bound check failure</c> (v3.3.3 N6); null for a real without a range or a non-real object.
+    /// </summary>
+    public (double Low, double High)? RealRange { get; set; }
     /// <summary>
     /// Gets or sets the direction of the port (IN, OUT, INOUT, BUFFER).
     /// Only relevant when <see cref="IsPort"/> is true.
