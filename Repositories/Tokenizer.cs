@@ -314,39 +314,43 @@ public class Tokenizer{
     /// Splits a token by special characters (e.g., ':=', ';', '(').
     /// </summary>
     private List<string> TokenizeSpecialCharacters(string line){
-        try{
-            List<string> tokens = new();
-            // F-G-12a (2026-07-18): removed `if(line.StartsWith("--")) return new();`
-            // — this was a per-token safety net for the days when
-            // TokenizeSpaces couldn't reliably strip line comments; it
-            // fired on the recursive split of a string like `"--------"`,
-            // dropping every 7-and-shorter dash run and mangling the
-            // resulting message text. Comments are now correctly stripped
-            // at line level by the string-aware pass in TokenizeSpaces.
-            if(String.IsNullOrEmpty(line)) return new();
+        // The rest of the piece (after a literal, a separator or a special character) is split by the next iteration, not by
+        // recursion: a line of thousands of parentheses must not use up the stack. The part before is split by a call, whose
+        // depth is bounded (each level holds none of the delimiter that split it). Same tokens as the recursive form.
+        List<string> tokens = new();
+        while(!String.IsNullOrEmpty(line)){
+            try{
+                // F-G-12a (2026-07-18): removed `if(line.StartsWith("--")) return new();`
+                // — this was a per-token safety net for the days when
+                // TokenizeSpaces couldn't reliably strip line comments; it
+                // fired on the recursive split of a string like `"--------"`,
+                // dropping every 7-and-shorter dash run and mangling the
+                // resulting message text. Comments are now correctly stripped
+                // at line level by the string-aware pass in TokenizeSpaces.
 
-            // A literal is one token wherever it sits in the piece (Tier 4.2:
-            // `"10--"` must not be shredded by the `-` splitter; G56: neither
-            // `"a: b"` nor `';'`); the text around it is split as usual.
-            var literal = line.AsSpan().IndexOfAny('"', '\'') < 0 ? System.Text.RegularExpressions.Match.Empty : LiteralRe.Match(line);
-            if (literal.Success)
-            {
-                tokens.AddRange(TokenizeSpecialCharacters(line[..literal.Index]));
-                tokens.Add(literal.Value);
-                tokens.AddRange(TokenizeSpecialCharacters(line[(literal.Index + literal.Length)..]));
-                return tokens;
-            }
-            if(FirstOf(line, Separators) is { } separator){
-                var splitted = line.Split(separator);
-                tokens.AddRange(TokenizeSpecialCharacters(splitted[0]));
-                tokens.Add(separator);
-                tokens.AddRange(TokenizeSpecialCharacters(splitted[1]));
-                return tokens;
-            }
-            // Verify if exists any special character on the string "line"
-            if(FirstOf(line, Constants.SPECIALS_CHARACTERS) is not { } specialCharacter){
-                tokens.Add(line);
-            }else{
+                // A literal is one token wherever it sits in the piece (Tier 4.2:
+                // `"10--"` must not be shredded by the `-` splitter; G56: neither
+                // `"a: b"` nor `';'`); the text around it is split as usual.
+                var literal = line.AsSpan().IndexOfAny('"', '\'') < 0 ? System.Text.RegularExpressions.Match.Empty : LiteralRe.Match(line);
+                if (literal.Success)
+                {
+                    tokens.AddRange(TokenizeSpecialCharacters(line[..literal.Index]));
+                    tokens.Add(literal.Value);
+                    line = line[(literal.Index + literal.Length)..];
+                    continue;
+                }
+                if(FirstOf(line, Separators) is { } separator){
+                    var splitted = line.Split(separator);
+                    tokens.AddRange(TokenizeSpecialCharacters(splitted[0]));
+                    tokens.Add(separator);
+                    line = splitted[1];
+                    continue;
+                }
+                // Verify if exists any special character on the string "line"
+                if(FirstOf(line, Constants.SPECIALS_CHARACTERS) is not { } specialCharacter){
+                    tokens.Add(line);
+                    break;
+                }
                 int index = line.IndexOf(specialCharacter, StringComparison.Ordinal);
                 var begin = line.Substring(0, index);
                 string end = string.Empty;
@@ -354,15 +358,14 @@ public class Tokenizer{
                     end = line.Substring(index + 1, line.Length - index - 1);
                 tokens.AddRange(TokenizeSpecialCharacters(begin));
                 tokens.Add(specialCharacter);
-                if(!String.IsNullOrEmpty(end))
-                    tokens.AddRange(TokenizeSpecialCharacters(end));
+                line = end;
+            }catch(Exception ex){
+                // As the recursive form: a piece that fails yields no tokens of its own (the ones before it stay).
+                LastError = ex.Message;
+                break;
             }
-            
-            return tokens;
-        }catch(Exception ex){
-            LastError = ex.Message;
         }
-        return new();
+        return tokens;
     }
 
     // The compound delimiters, split before the one-character ones.
