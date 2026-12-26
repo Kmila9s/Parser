@@ -47,6 +47,12 @@ public sealed record Diagnostic
     public string Message { get; init; } = string.Empty;
 
     /// <summary>
+    /// The name the diagnostic is about, as written (the unit of a <c>use</c> clause that names none, M18), so a host can add
+    /// what it knows about it (<c>Kmila.Frontend.UnitHints</c>); null when the message is not about one name.
+    /// </summary>
+    public string? Subject { get; init; }
+
+    /// <summary>
     /// The construct is not VHDL that GHDL accepts, but Kmila executed it as the message says
     /// (rule 26, v3.2.5 I): a warning while simulating, an error for the strict validator
     /// (<c>kmila check</c>, see <see cref="AsValidated"/>).
