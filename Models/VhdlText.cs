@@ -130,7 +130,7 @@ public static class VhdlText
         @"\b(?:(?:pure|impure)\s+)?(?:function|procedure)\s+[a-z_]\w*", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     private static readonly System.Text.RegularExpressions.Regex IsKeyword = new(@"\bis\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     private static readonly System.Text.RegularExpressions.Regex BodyEndsOnLine = new(
-        @"\bbegin\b.*\bend\b[^;]*;\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        @"\bbegin\b.*\bend\b[^;]*;\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase, RegexLimits.Timeout);
 
     /// <summary>
     /// True when <paramref name="line"/> opens the body of a subprogram that a later line closes:
