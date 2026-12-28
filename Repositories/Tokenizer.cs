@@ -318,16 +318,8 @@ public class Tokenizer{
         // recursion: a line of thousands of parentheses must not use up the stack. The part before is split by a call, whose
         // depth is bounded (each level holds none of the delimiter that split it). Same tokens as the recursive form.
         List<string> tokens = new();
-        while(!String.IsNullOrEmpty(line)){
-            try{
-                // F-G-12a (2026-07-18): removed `if(line.StartsWith("--")) return new();`
-                // — this was a per-token safety net for the days when
-                // TokenizeSpaces couldn't reliably strip line comments; it
-                // fired on the recursive split of a string like `"--------"`,
-                // dropping every 7-and-shorter dash run and mangling the
-                // resulting message text. Comments are now correctly stripped
-                // at line level by the string-aware pass in TokenizeSpaces.
-
+        try{
+            while(!String.IsNullOrEmpty(line)){
                 // A literal is one token wherever it sits in the piece (Tier 4.2:
                 // `"10--"` must not be shredded by the `-` splitter; G56: neither
                 // `"a: b"` nor `';'`); the text around it is split as usual.
@@ -352,18 +344,13 @@ public class Tokenizer{
                     break;
                 }
                 int index = line.IndexOf(specialCharacter, StringComparison.Ordinal);
-                var begin = line.Substring(0, index);
-                string end = string.Empty;
-                if(index < line.Length && (line.Length - index - 1) > 0)
-                    end = line.Substring(index + 1, line.Length - index - 1);
-                tokens.AddRange(TokenizeSpecialCharacters(begin));
+                tokens.AddRange(TokenizeSpecialCharacters(line[..index]));
                 tokens.Add(specialCharacter);
-                line = end;
-            }catch(Exception ex){
-                // As the recursive form: a piece that fails yields no tokens of its own (the ones before it stay).
-                LastError = ex.Message;
-                break;
+                line = line[(index + specialCharacter.Length)..];
             }
+        }catch(Exception ex){
+            // As the recursive form: a piece that fails yields no tokens of its own (the ones before it stay).
+            LastError = ex.Message;
         }
         return tokens;
     }
